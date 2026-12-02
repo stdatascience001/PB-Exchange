@@ -1170,6 +1170,8 @@ export class TransactionService {
       // DK ROHIT 20% ("20 | DK ROHIT 20%", its own ledger) 1000 -> 800, and DK ROHIT 50%
       // ("50 | HP A/C") 2000 -> 1000.
       const hissaLinkFactorByParty = new Map<number, number>();
+      // Main Jantri: each Hissa row's % in turn (Ledger Update → Hissa order), see mainNet below
+      const hissaLinkPctsByParty = new Map<number, number[]>();
       if (filters.hissa || filters.hpl) {
         const hissaLinks = await db.select({
           ledgerId: ledgerThirdPartyLinks.ledgerId,
@@ -1177,7 +1179,8 @@ export class TransactionService {
           partyName: ledgerThirdPartyLinks.partyName,
         })
           .from(ledgerThirdPartyLinks)
-          .where(and(eq(ledgerThirdPartyLinks.linkType, 'HISSA'), inArray(ledgerThirdPartyLinks.ledgerId, partyIds)));
+          .where(and(eq(ledgerThirdPartyLinks.linkType, 'HISSA'), inArray(ledgerThirdPartyLinks.ledgerId, partyIds)))
+          .orderBy(ledgerThirdPartyLinks.id);
         // HPL leaves the Hissa paid to SYSTEM accounts (HP A/C) in
         const systemNames = new Set<string>();
         if (filters.hpl && !filters.hissa) {
@@ -1196,27 +1199,52 @@ export class TransactionService {
           if (systemNames.has((l.partyName || '').trim().toUpperCase())) continue;
           const prev = hissaLinkFactorByParty.get(l.ledgerId) ?? 1;
           hissaLinkFactorByParty.set(l.ledgerId, prev * (1 - (parseFloat(l.percent) || 0) / 100));
+          const pcts = hissaLinkPctsByParty.get(l.ledgerId) || [];
+          pcts.push(parseFloat(l.percent) || 0);
+          hissaLinkPctsByParty.set(l.ledgerId, pcts);
         }
       }
 
       const txIds = txRows.map(t => t.id);
       const entries = await db.select().from(transactionEntries).where(inArray(transactionEntries.transactionId, txIds));
 
-      // Main Jantri (live) rounds each SLIP's cell to whole rupees (an exact .5 to the even
-      // rupee, as the Declare Jantri) before the slips are added up and the cell goes up to 50.
-      // Live HYDRABAD 23-11 (all 100 cells, book 26,950): cell 5 slips 7.2, 34, 31, 11.5, 6.075,
-      // 2.025, 69.4, 4.5, 50, 30, 5.04 -> 250 (summed first: 250.74 -> 251 -> 300); cell 23
-      // 300.2 -> 300 (rounded per party instead: 301 -> 350).
-      const perSlipCells = filters.mainJantri && (filters.commission || filters.hissa)
-        ? new Map<string, number>()
-        : null;
-      const addCell = (key: string, amt: number, slipId: number) => {
-        if (perSlipCells) {
-          const k = `${slipId}|${key}`;
-          perSlipCells.set(k, (perSlipCells.get(k) || 0) + amt);
-        } else {
-          hash[key] = (hash[key] || 0) + amt;
+      // Main Jantri (live), Commission + Hissa off. Per slip, per number:
+      //   - Dara: the slip's amount on the number (all its lines added) less the party's
+      //     Commission (exact), then each Hissa share (Hissa %, then every Hissa row in turn,
+      //     each taken off what is left) rounded to whole rupees, an exact .5 going UP;
+      //   - Haruf: each Andar / Bahar line worked out the same way, a tenth of it on each of its
+      //     ten numbers; the slip's tenths on a number are added and rounded (.5 to the even
+      //     rupee).
+      // The cell (all slips) is then rounded to whole rupees (.5 to even) and up to 50.
+      // Live HYDRABAD 26-11 (all 100 cells, book 28,800): cell 01 = 15 + (9 - 1 - 4) + 1.5 +
+      // (35 - 18) + 20 + 84 + (9 - 5) + 50 + haruf 2.5 + (1.6 + 1.2 -> 3) = 200.5 -> 200 (exact
+      // shares: 200.95 -> 250); cell 22 299.5 -> 300 (exact: 302.05 -> 350). The same rule keeps
+      // live HYDRABAD 23-11 (all 100 cells, 26,950) and PUNJAB DAY 18-11 (23,300).
+      const mainSlipMode = !!filters.mainJantri && !!(filters.commission || filters.hissa);
+      const roundHalfUp = (x: number) => Math.floor(Math.round(x * 1e6) / 1e6 + 0.5);
+      const roundHalfEven = (x: number) => {
+        const v = Math.round(x * 1e6) / 1e6;
+        const f = Math.floor(v);
+        const diff = v - f;
+        if (diff > 0.5) return f + 1;
+        if (diff < 0.5) return f;
+        return f % 2 === 0 ? f : f + 1;
+      };
+      const mainNet = (gross: number, party: (typeof partyRows)[number] | undefined) => {
+        let x = gross;
+        if (!party) return x;
+        if (filters.commission) x -= x * (parseFloat(party.commissionRate) || 0) / 100;
+        if (filters.hissa) {
+          const hissaPct = parseFloat(party.hissaPercentage) || 0;
+          if (hissaPct) x -= roundHalfUp(x * hissaPct / 100);
+          for (const p of hissaLinkPctsByParty.get(party.id) || []) x -= roundHalfUp(x * p / 100);
         }
+        return Math.max(0, x);
+      };
+      const mainDara = mainSlipMode ? new Map<string, { gross: number; party: (typeof partyRows)[number] | undefined }>() : null;
+      const mainHaruf = mainSlipMode ? new Map<string, number>() : null;
+      const addCell = (key: string, amt: number) => {
+        hash[key] = (hash[key] || 0) + amt;
       };
 
       for (const e of entries) {
@@ -1237,6 +1265,25 @@ export class TransactionService {
         // live PUNJAB DAY 18-11, VINEET CHUGH (Dibba YES) out -> 23,300; with it ours read 23,550.
         if (filters.mainJantri && party?.dibba) continue;
         const isHaruf = e.entryType === 'HARUF_ANDAR' || e.entryType === 'HARUF_BAHAR';
+
+        // Main Jantri: per slip / number, shares rounded as live (see mainNet above)
+        if (mainDara && mainHaruf) {
+          if (isHaruf) {
+            const digit = String(e.numberValue).trim().slice(-1);
+            const tenth = mainNet(amt, party) / 10;
+            for (let o = 0; o < 10; o++) {
+              const numKey = e.entryType === 'HARUF_ANDAR' ? `${digit}${o}` : `${o}${digit}`;
+              const k = `${e.transactionId}|${numKey}`;
+              mainHaruf.set(k, (mainHaruf.get(k) || 0) + tenth);
+            }
+          } else {
+            const k = `${e.transactionId}|${e.numberValue}`;
+            const cur = mainDara.get(k) || { gross: 0, party };
+            cur.gross += amt;
+            mainDara.set(k, cur);
+          }
+          continue;
+        }
 
         // Commission takes the party's own commission % off its amounts. Live HYDRABAD NIGHT
         // 06-10 (both parties at 10%), Commission ticked: 1000 -> 900, 2000 -> 1800, book
@@ -1262,7 +1309,7 @@ export class TransactionService {
           const digit = String(e.numberValue).trim().slice(-1);
           for (let o = 0; o < 10; o++) {
             const numKey = e.entryType === 'HARUF_ANDAR' ? `${digit}${o}` : `${o}${digit}`;
-            addCell(numKey, amt / 10, e.transactionId);
+            addCell(numKey, amt / 10);
           }
           continue;
         }
@@ -1272,21 +1319,12 @@ export class TransactionService {
           : e.entryType === 'HARUF_BAHAR'
           ? `B_${e.numberValue}`
           : e.numberValue;
-        addCell(key, amt, e.transactionId);
+        addCell(key, amt);
       }
 
-      if (perSlipCells) {
-        const roundHalfEven = (x: number) => {
-          const f = Math.floor(x);
-          const diff = x - f;
-          if (diff > 0.5) return f + 1;
-          if (diff < 0.5) return f;
-          return f % 2 === 0 ? f : f + 1;
-        };
-        for (const [k, v] of perSlipCells) {
-          const key = k.slice(k.indexOf('|') + 1);
-          hash[key] = (hash[key] || 0) + roundHalfEven(v);
-        }
+      if (mainDara && mainHaruf) {
+        for (const [k, v] of mainDara) addCell(k.slice(k.indexOf('|') + 1), mainNet(v.gross, v.party));
+        for (const [k, v] of mainHaruf) addCell(k.slice(k.indexOf('|') + 1), roundHalfEven(v));
       }
     }
 
@@ -1304,9 +1342,14 @@ export class TransactionService {
         let exact = raw;
         if (filters.amtLess && filters.amtLess > 0) exact = Math.max(0, exact - filters.amtLess);
         if (filters.lessPercent && filters.lessPercent > 0) exact = exact * (1 - filters.lessPercent / 100);
-        // Live rounds the cell to whole rupees first, then up to 50: HYDRABAD 13-10 cell 18
-        // 150.25 -> 150 (not 200); cell 25 101.42 -> 101 -> 150.
-        return deducted ? roundUp50(Math.round(exact)) : exact;
+        // Live rounds the cell to whole rupees first (an exact .5 to the even rupee: HYDRABAD
+        // 26-11 cell 01 200.5 -> 200), then up to 50: HYDRABAD 13-10 cell 18 150.25 -> 150
+        // (not 200); cell 25 101.42 -> 101 -> 150.
+        if (!deducted) return exact;
+        const v = Math.round(exact * 1e6) / 1e6;
+        const f = Math.floor(v);
+        const whole = v - f > 0.5 ? f + 1 : v - f < 0.5 ? f : (f % 2 === 0 ? f : f + 1);
+        return roundUp50(whole);
       }
       let amt = deducted ? roundUp50(raw) : raw;
       if (filters.amtLess && filters.amtLess > 0) amt = Math.max(0, amt - filters.amtLess);
