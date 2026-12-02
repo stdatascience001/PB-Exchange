@@ -125,10 +125,13 @@ export class TransactionService {
   // The slip's Rate as live prints it: Dara rate / Comm% - Akhar rate / Comm% from the party's
   // ledger, decimals only when there are any — "90/10-9/10", "100/0-10/0", "95/5-9.5/5", "50/50-5/50".
   static readonly DEFAULT_RATE_STR = '90/10-9/10';
+  // Each commission comes from its rate, as on the Ledgers list (and live): Dara 100 - rate, Akhar
+  // 100 - rate x 10 — BALJIT 80/20 (Dara 80, Akhar 9) "80/20-9/10", VINEET CHUGH "80/20-8/20".
   static partyRateStr(p: { daraRate?: string | null; akharRate?: string | null; commissionRate?: string | null }): string {
-    const num = (v?: string | null) => String(parseFloat(v || '0') || 0);
-    const comm = num(p.commissionRate);
-    return `${num(p.daraRate)}/${comm}-${num(p.akharRate)}/${comm}`;
+    const fmt = (n: number) => String(Math.round(n * 100) / 100);
+    const dara = parseFloat(p.daraRate || '0') || 0;
+    const akhar = parseFloat(p.akharRate || '0') || 0;
+    return `${fmt(dara)}/${fmt(dara ? 100 - dara : 0)}-${fmt(akhar)}/${fmt(akhar ? 100 - akhar * 10 : 0)}`;
   }
 
   // Company ledgers (group "Company", e.g. X RK KHANNA) take the book's lay-off: their slips are

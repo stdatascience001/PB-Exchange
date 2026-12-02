@@ -1552,8 +1552,15 @@ export const AddTransactionPage: React.FC<AddTransactionPageProps> = ({
   }, [entriesList, selectedParty, selectedCopyShiftIds, narration, resolvedShift]);
 
   // Rate string display
-  const partyDaraRate = selectedParty?.daraRate ? Math.round(Number(selectedParty.daraRate)) : 0;
-  const partyAkharRate = selectedParty?.akharRate ? Math.round(Number(selectedParty.akharRate)) : 0;
+  // Same pairing as the Ledgers list (and live): Dara commission = 100 - rate, Akhar commission =
+  // 100 - rate x 10 — BALJIT 80/20 (Dara 80, Akhar 9) -> "80/20-9/10", VINEET CHUGH "80/20-8/20",
+  // RAVI RAJSTHAN "95/5-9.5/5" (decimals kept, not rounded)
+  const fmtRate = (n: number) => String(Math.round((Number(n) || 0) * 100) / 100);
+  const partyDaraRate = selectedParty?.daraRate ? Number(selectedParty.daraRate) || 0 : 0;
+  const partyAkharRate = selectedParty?.akharRate ? Number(selectedParty.akharRate) || 0 : 0;
+  const partyRateLabel = partyDaraRate
+    ? `${fmtRate(partyDaraRate)}/${fmtRate(100 - partyDaraRate)}-${fmtRate(partyAkharRate)}/${fmtRate(100 - partyAkharRate * 10)}`
+    : '0/0-0/0';
 
   return (
     <div
@@ -1661,7 +1668,7 @@ export const AddTransactionPage: React.FC<AddTransactionPageProps> = ({
 
           {/* Rate Pill */}
           <div className="bg-[#f97316] text-white text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap shadow-xs">
-            Rate: {partyDaraRate ? `${partyDaraRate}/10-${partyAkharRate}/10` : '0/0-0/0'}
+            Rate: {partyRateLabel}
           </div>
 
           {/* Limit Pill */}
