@@ -70,6 +70,9 @@ interface LedgerDetail extends LedgerItem {
   isTransactionAllow?: boolean;
 }
 
+// Company ledgers (group "Company": X DB, X RK KHANNA …) — their Update popup is shown as live
+const isCompanyGroup = (groupName?: string | null) => (groupName || '').trim().toUpperCase() === 'COMPANY';
+
 interface ThirdPartyLink {
   id: number;
   ledgerId: number;
@@ -438,12 +441,17 @@ export const LedgersPage: React.FC = () => {
   const [updDaraRate, setUpdDaraRate] = useState('100');
   const [updAkharRate, setUpdAkharRate] = useState('10');
   const [updRebate, setUpdRebate] = useState('0');
-  const [updHasLimit, setUpdHasLimit] = useState<'Yes' | 'No'>('Yes');
-  const [updDibba, setUpdDibba] = useState<'YES' | 'NO'>('NO');
+  // '' = blank / "-" (a Company ledger's Info tab, as live)
+  const [updHasLimit, setUpdHasLimit] = useState<'' | 'Yes' | 'No'>('Yes');
+  const [updDibba, setUpdDibba] = useState<'' | 'YES' | 'NO'>('NO');
   const [updDAmt, setUpdDAmt] = useState('0');
   const [updAgentName, setUpdAgentName] = useState('');
   const [updHpLedgerId, setUpdHpLedgerId] = useState<number | ''>('');
   const [updRefLedgerId, setUpdRefLedgerId] = useState<number | ''>('');
+  // HP Ledger / Ref-Ledger typed + searched by party name (like Agent, as on live); resolved to
+  // the ledger id on Save
+  const [updHpLedgerName, setUpdHpLedgerName] = useState('');
+  const [updRefLedgerName, setUpdRefLedgerName] = useState('');
   const [updRealName, setUpdRealName] = useState('');
   const [updGrantor, setUpdGrantor] = useState('');
   const [updDealing, setUpdDealing] = useState('DAILY');
@@ -782,6 +790,8 @@ export const LedgersPage: React.FC = () => {
         setUpdAgentName(d.agentName || '');
         setUpdHpLedgerId(d.hpLedgerId || '');
         setUpdRefLedgerId(d.refLedgerId || '');
+        setUpdHpLedgerName(d.hpLedgerName || ledgers.find(l => l.id === d.hpLedgerId)?.partyName || '');
+        setUpdRefLedgerName(d.refLedgerName || ledgers.find(l => l.id === d.refLedgerId)?.partyName || '');
         setUpdRealName(d.realName || '');
         setUpdGrantor(d.grantor || '');
         setUpdDealing(d.dealing || 'DAILY');
@@ -789,6 +799,27 @@ export const LedgersPage: React.FC = () => {
         setUpdAddress(d.address || '');
 
         setRenameValue(d.partyName || '');
+
+        // Company ledger (X DB …): live opens Info with every field blank / "-" and Re-Name
+        // empty; its rates / Self Hissa are kept and edited on Re-Config. Info's Save then
+        // only sends what was typed in (see handleSaveUpdate), so the blanks change nothing.
+        if (isCompanyGroup(d.groupName)) {
+          setUpdDaraRate('');
+          setUpdAkharRate('');
+          setUpdRebate('');
+          setUpdHasLimit('');
+          setUpdDibba('');
+          setUpdDAmt('');
+          setUpdAgentName('');
+          setUpdHpLedgerName('');
+          setUpdRefLedgerName('');
+          setUpdRealName('');
+          setUpdGrantor('');
+          setUpdDealing('');
+          setUpdMobile('');
+          setUpdAddress('');
+          setRenameValue('');
+        }
 
         setRcDaraRate(String(d.daraRate ?? 0));
         setRcDaraComm(rcCommFromDara(String(d.daraRate ?? 0)));
@@ -1344,10 +1375,41 @@ export const LedgersPage: React.FC = () => {
       } else {
         agentId = null;
       }
+      // Same as Agent: blank clears it, a known party name sets it, anything else keeps the old one
+      const resolveLedger = (name: string, prev: number | ''): number | null => {
+        const clean = name.trim().toUpperCase();
+        if (!clean) return null;
+        const matched = ledgers.find(l => l.id !== updateLedgerDetail.id && (l.partyName || '').trim().toUpperCase() === clean);
+        return matched ? matched.id : (prev || null);
+      };
+      const hpLedgerId = resolveLedger(updHpLedgerName, updHpLedgerId);
+      const refLedgerId = resolveLedger(updRefLedgerName, updRefLedgerId);
+
+      // Company ledger: Info opened blank (as live), so only the fields typed in are saved —
+      // its rates, Limit, Dibba, Agent … stay as they are.
+      const companyBody = () => {
+        const b: Record<string, unknown> = {
+          distributorId: updDistributorId || null,
+          retailerId: updRetailerId || null,
+        };
+        if (updRebate.trim()) b.rebate = parseFloat(updRebate) || 0;
+        if (updHasLimit) b.hasLimit = updHasLimit === 'Yes';
+        if (updDibba) b.dibba = updDibba === 'YES';
+        if (updDAmt.trim()) b.dAmt = parseFloat(updDAmt) || 0;
+        if (cleanAgentName) b.agentId = agentId;
+        if (updHpLedgerName.trim()) b.hpLedgerId = hpLedgerId;
+        if (updRefLedgerName.trim()) b.refLedgerId = refLedgerId;
+        if (updRealName.trim()) b.realName = updRealName.trim();
+        if (updGrantor.trim()) b.grantor = updGrantor.trim();
+        if (updDealing) b.dealing = updDealing;
+        if (updMobile.trim()) b.mobile = updMobile.trim();
+        if (updAddress.trim()) b.address = updAddress.trim();
+        return b;
+      };
 
       await apiRequest(`/ledgers/${updateLedgerDetail.id}`, {
         method: 'PUT',
-        body: JSON.stringify({
+        body: JSON.stringify(isCompanyGroup(updateLedgerDetail.groupName) ? companyBody() : {
           distributorId: updDistributorId || null,
           retailerId: updRetailerId || null,
           daraRate: parseFloat(updDaraRate) || 0,
@@ -1357,8 +1419,8 @@ export const LedgersPage: React.FC = () => {
           dibba: updDibba === 'YES',
           dAmt: parseFloat(updDAmt) || 0,
           agentId,
-          hpLedgerId: updHpLedgerId || null,
-          refLedgerId: updRefLedgerId || null,
+          hpLedgerId,
+          refLedgerId,
           realName: updRealName.trim() || undefined,
           grantor: updGrantor.trim(),
           dealing: updDealing,
@@ -2383,6 +2445,8 @@ export const LedgersPage: React.FC = () => {
                   <div className="py-16 text-center text-slate-400 font-medium">Loading linked data...</div>
                 ) : (
                   <>
+                    {/* Company: live shows just the LinkedIn Party table, no totals */}
+                    {!isCompanyGroup(updateLedgerDetail?.groupName) && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-4">
                       <div className="bg-[#00897b] text-white font-bold text-center py-2 rounded text-xs">InVoucher: {linkedStats.inVoucher}</div>
                       <div className="bg-[#00897b] text-white font-bold text-center py-2 rounded text-xs">TotalDr: {linkedStats.totalDr.toLocaleString('en-IN')}</div>
@@ -2392,6 +2456,7 @@ export const LedgersPage: React.FC = () => {
                       <div className="bg-[#00897b] text-white font-bold text-center py-2 rounded text-xs">InTPV: {linkedStats.inTpv}</div>
                       <div className="bg-[#00897b] text-white font-bold text-center py-2 rounded text-xs">InHPLedger: {linkedStats.inHpLedger}</div>
                     </div>
+                    )}
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-[#1e3a63] text-white font-bold text-[10px]">
@@ -2401,7 +2466,9 @@ export const LedgersPage: React.FC = () => {
                       </thead>
                       <tbody>
                         {linkedStats.linkedParties.length === 0 ? (
-                          <tr><td colSpan={2} className="py-4 text-center text-slate-400">No linked parties.</td></tr>
+                          isCompanyGroup(updateLedgerDetail?.groupName) ? null : (
+                            <tr><td colSpan={2} className="py-4 text-center text-slate-400">No linked parties.</td></tr>
+                          )
                         ) : (
                           linkedStats.linkedParties.map((p, idx) => (
                             <tr key={p} className="border-b border-slate-100">
@@ -2530,6 +2597,10 @@ export const LedgersPage: React.FC = () => {
                   <div className="grid grid-cols-4 gap-2.5">
                     <div>
                       <label className="block text-slate-700 font-medium mb-1">Rate</label>
+                      {/* Company: "-" as live (its rates are set on Re-Config) */}
+                      {isCompanyGroup(updateLedgerDetail?.groupName) ? (
+                        <input type="text" readOnly value="-" className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono text-slate-800 focus:outline-none" />
+                      ) : (
                       <div className="flex items-center justify-center gap-0.5 border border-slate-300 rounded px-1 py-1 bg-white overflow-hidden">
                         <input
                           type="text"
@@ -2558,6 +2629,7 @@ export const LedgersPage: React.FC = () => {
                           {updAkharRate === '' ? '' : 100 - (parseFloat(updAkharRate) || 0) * 10}
                         </span>
                       </div>
+                      )}
                     </div>
                     <div>
                       <label className="block text-slate-700 font-medium mb-1">Rebate</label>
@@ -2572,9 +2644,10 @@ export const LedgersPage: React.FC = () => {
                       <label className="block text-slate-700 font-medium mb-1">Limit</label>
                       <select
                         value={updHasLimit}
-                        onChange={(e) => setUpdHasLimit(e.target.value as 'Yes' | 'No')}
+                        onChange={(e) => setUpdHasLimit(e.target.value as '' | 'Yes' | 'No')}
                         className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
                       >
+                        {isCompanyGroup(updateLedgerDetail?.groupName) && <option value="">-</option>}
                         <option value="Yes">Yes</option>
                         <option value="No">No</option>
                       </select>
@@ -2583,9 +2656,10 @@ export const LedgersPage: React.FC = () => {
                       <label className="block text-slate-700 font-medium mb-1">Dibba</label>
                       <select
                         value={updDibba}
-                        onChange={(e) => setUpdDibba(e.target.value as 'YES' | 'NO')}
+                        onChange={(e) => setUpdDibba(e.target.value as '' | 'YES' | 'NO')}
                         className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
                       >
+                        {isCompanyGroup(updateLedgerDetail?.groupName) && <option value=""></option>}
                         <option value="NO">NO</option>
                         <option value="YES">YES</option>
                       </select>
@@ -2618,25 +2692,29 @@ export const LedgersPage: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-slate-700 font-medium mb-1">HP Ledger</label>
-                      <select
-                        value={updHpLedgerId}
-                        onChange={(e) => setUpdHpLedgerId(e.target.value ? parseInt(e.target.value, 10) : '')}
-                        className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
-                      >
-                        <option value="">-</option>
-                        {otherLedgerIdOptions}
-                      </select>
+                      <input
+                        list="update-other-ledgers"
+                        type="text"
+                        value={updHpLedgerName}
+                        onChange={(e) => setUpdHpLedgerName(e.target.value)}
+                        placeholder={isCompanyGroup(updateLedgerDetail?.groupName) ? '-' : undefined}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-800 uppercase focus:outline-none focus:border-blue-500"
+                      />
                     </div>
                     <div>
                       <label className="block text-slate-700 font-medium mb-1">Ref-Ledger</label>
-                      <select
-                        value={updRefLedgerId}
-                        onChange={(e) => setUpdRefLedgerId(e.target.value ? parseInt(e.target.value, 10) : '')}
-                        className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
-                      >
-                        <option value="">-</option>
-                        {otherLedgerIdOptions}
-                      </select>
+                      <input
+                        list="update-other-ledgers"
+                        type="text"
+                        value={updRefLedgerName}
+                        onChange={(e) => setUpdRefLedgerName(e.target.value)}
+                        placeholder={isCompanyGroup(updateLedgerDetail?.groupName) ? '-' : undefined}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-800 uppercase focus:outline-none focus:border-blue-500"
+                      />
+                      {/* every other party, searched by name (HP Ledger / Ref-Ledger) */}
+                      <datalist id="update-other-ledgers">
+                        {otherLedgerNameOptions}
+                      </datalist>
                     </div>
                   </div>
 
@@ -2668,6 +2746,7 @@ export const LedgersPage: React.FC = () => {
                         onChange={(e) => setUpdDealing(e.target.value)}
                         className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
                       >
+                        {isCompanyGroup(updateLedgerDetail?.groupName) && <option value=""></option>}
                         <option value="DAILY">DAILY</option>
                         <option value="WEEKLY">WEEKLY</option>
                         <option value="MONTHLY">MONTHLY</option>
@@ -2683,6 +2762,7 @@ export const LedgersPage: React.FC = () => {
                         type="text"
                         value={updMobile}
                         onChange={(e) => setUpdMobile(e.target.value)}
+                        placeholder={isCompanyGroup(updateLedgerDetail?.groupName) ? 'MOBILE' : undefined}
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-[#fde68a]"
                       />
                     </div>
@@ -2719,7 +2799,8 @@ export const LedgersPage: React.FC = () => {
                 <div className="w-full md:w-[37%] space-y-3 flex flex-col justify-start">
                   <div>
                     <label className="block text-slate-700 font-medium mb-1">3rd Party Commission</label>
-                    {tpcLinks.length > 0 ? (
+                    {/* Company: all three read "-" here, as live (the rows stay on Re-Config) */}
+                    {tpcLinks.length > 0 && !isCompanyGroup(updateLedgerDetail?.groupName) ? (
                       <div className="space-y-1">
                         {tpcLinks.map(l => (
                           <div key={l.id} className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-800 cursor-not-allowed">
@@ -2733,7 +2814,7 @@ export const LedgersPage: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-slate-700 font-medium mb-1">3rd Party Rebate</label>
-                    {tpvLinks.length > 0 ? (
+                    {tpvLinks.length > 0 && !isCompanyGroup(updateLedgerDetail?.groupName) ? (
                       <div className="space-y-1">
                         {tpvLinks.map(l => (
                           <div key={l.id} className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-800 cursor-not-allowed">
@@ -2747,7 +2828,7 @@ export const LedgersPage: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-slate-700 font-medium mb-1">Hissa</label>
-                    {(hissaLinks.length > 0 || (updateLedgerDetail?.hissaPercentage ?? 0) > 0) ? (
+                    {(hissaLinks.length > 0 || (updateLedgerDetail?.hissaPercentage ?? 0) > 0) && !isCompanyGroup(updateLedgerDetail?.groupName) ? (
                       <div className="space-y-1">
                         {hissaLinks.map(l => (
                           <div key={l.id} className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-800 cursor-not-allowed">

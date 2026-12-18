@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { ShiftDto } from '@pb/types';
 import { apiRequest } from '../api/client.js';
 import { DateDMYInput } from '../components/DateDMYInput.js';
+import { isShiftDeclaredOn } from '../utils/declaredHighlight.js';
 
 const DECLARE_MODE = true;
 const PAGE_TITLE = 'Declare Trans ASC';
@@ -58,6 +59,11 @@ export const DeclareTransAscPage: React.FC<DeclareTransAscPageProps> = ({ shifts
   const [loading, setLoading] = useState(false);
 
   const fetchList = async () => {
+    // Declare page: a day whose result isn't out yet shows nothing (as Declare Transactions)
+    if (DECLARE_MODE && !isShiftDeclaredOn(shifts.find(s => String(s.id) === shiftId), fromDate)) {
+      setList([]);
+      return;
+    }
     setLoading(true);
     try {
       const params = new URLSearchParams();

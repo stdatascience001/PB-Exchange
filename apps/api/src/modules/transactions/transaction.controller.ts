@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { TransactionService } from './transaction.service.js';
+import { DailyReportVerifyService } from './daily-report-verify.service.js';
 import { ownDataUserId } from '../../common/roles.js';
 import { TransactionCalculator } from './transaction.calculator.js';
 import { sendSuccess } from '../../common/response.js';
@@ -32,6 +33,34 @@ export class TransactionController {
       const agentId = req.query.agentId ? parseInt(req.query.agentId as string, 10) : undefined;
       const result = await TransactionService.getDailyReport({ shiftId, date, agentId });
       return sendSuccess(res, result, 'Daily report retrieved');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  // Daily Report → Verify / Verified per party (see DailyReportVerifyService)
+  static async dailyReportVerifications(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await DailyReportVerifyService.list(req.query.shiftId, req.query.date, req.user!);
+      return sendSuccess(res, result, 'Daily report verifications retrieved');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async dailyReportVerify(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await DailyReportVerifyService.verify(req.body || {}, req.user!);
+      return sendSuccess(res, result, 'Party verified');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async dailyReportUnverify(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await DailyReportVerifyService.unverify(req.body || {}, req.user!);
+      return sendSuccess(res, result, 'Party verification removed');
     } catch (err) {
       next(err);
     }

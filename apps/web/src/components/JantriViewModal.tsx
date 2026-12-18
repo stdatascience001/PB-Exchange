@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import type { TransactionItem } from '../pages/TransactionListPage.js';
 import { harufOf } from '../utils/entryDisplay.js';
-import { useCutFactors, cutFactorOf, roundHalfEven } from '../utils/cutConsolidate.js';
+import { useCutFactors, cutFactorOf, roundHalfEven, bookAmount } from '../utils/cutConsolidate.js';
 import { apiRequest } from '../api/client.js';
 import { declaredCellKeys, useDeclareHighlightEnabled, DeclareHighlightPage } from '../utils/declaredHighlight.js';
 
@@ -83,8 +83,13 @@ export const JantriViewModal: React.FC<JantriViewModalProps> = ({ open, onClose,
       .flatMap(t => (t.entries || []).map(e => ({ ...e, partyId: t.partyId })));
   }, [isCutConsolidated, selectedTx, list, jantriEntries]);
   const cutFactors = useCutFactors(open && isCutConsolidated, cellEntries.map(e => e.partyId));
+  // A party's own book (a slip opened): a Company slip's amounts as typed (see bookAmount) —
+  // live X DB 3 on 1..15 -> 45. "ALL PARTIES" (no slip opened) keeps the signed amounts.
+  const amtOf = (e: { amount: unknown }) => (selectedTx ? bookAmount(e.amount) : (Number(e.amount) || 0));
   const sumCell = (matches: typeof cellEntries) => {
-    if (!isCutConsolidated) return matches.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    if (!isCutConsolidated) return matches.reduce((sum, e) => sum + amtOf(e), 0);
+    // Cut Consolidate keeps the signed amounts: a Company ledger's book (stored minus) has no
+    // cut and shows empty, Grand Total 0 — live X DB (HYDRABAD NIGHT 02-12).
     return roundHalfEven(matches.reduce((sum, e) => sum + (Number(e.amount) || 0) * cutFactorOf(cutFactors, e.partyId), 0));
   };
 

@@ -28,7 +28,12 @@ export const useCutFactors = (enabled: boolean, partyIds: number[]): Record<numb
   return factors;
 };
 
-export const cutFactorOf = (factors: Record<number, number>, partyId?: number) =>
+// A Company ledger's slips (X DB …) are stored as MINUS amounts (the book's lay-off). A
+// party's own Jantri View shows them as typed, the same as the Live Transactions list's Amount
+// (45, not -45). Every other party's amounts are never negative, so this changes nothing for them.
+export const bookAmount = (amount: unknown) => Math.abs(Number(amount) || 0);
+
+export const cutFactorOf =(factors: Record<number, number>, partyId?: number) =>
   partyId !== undefined && factors[partyId] !== undefined ? factors[partyId] : CUT_FALLBACK_FACTOR;
 
 // Whole rupees, an exact .5 going to the even rupee as live shows it: 94.5 -> 94, 4.5 -> 4

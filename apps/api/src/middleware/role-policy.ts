@@ -52,6 +52,8 @@ const ALLOW: Record<string, Rule[]> = {
     ...SHELL,
     get(/^\/agents$/),
     get(/^\/transactions\/(outstanding|daily-report|all-shift-report|collection)$/),
+    // Daily Report → each party's Verify / Verified status (read only)
+    get(/^\/transactions\/daily-report\/verifications$/),
     get(/^\/vouchers\/cash-agent-ledgers$/),
   ],
   // Dashboard + Transactions / Declare Transactions (+ Add / Edit Entry)
@@ -63,6 +65,8 @@ const ALLOW: Record<string, Rule[]> = {
     get(/^\/agents$/),
     on(['PATCH'], /^\/transactions\/\d+\/audit$/),
     get(/^\/transactions\/daily-report$/),
+    // Daily Report → each party's Verify / Verified status (read only)
+    get(/^\/transactions\/daily-report\/verifications$/),
   ],
 };
 

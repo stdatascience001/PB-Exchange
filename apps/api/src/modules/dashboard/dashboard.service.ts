@@ -98,6 +98,10 @@ export class DashboardService {
     const ownFilterT = ownUserId ? sql`AND t.created_by = ${ownUserId}` : sql``;
     const ownFilterT2 = ownUserId ? sql`AND t2.created_by = ${ownUserId}` : sql``;
 
+    // total_amount: a Company ledger's slip (X DB …) is stored minus; the card counts it as typed
+    // (ABS), the same as the Live Transactions list's total (live HYDRABAD NIGHT 02-12: 300 + 1000
+    // + 960 + 45 = 2,305, not 2,215). Every other slip is never negative, so ABS changes nothing.
+
     const txAggregates = await sql<Array<{
       shift_id: number;
       total_amount: string;
@@ -107,7 +111,7 @@ export class DashboardService {
     }>>`
       SELECT
         t.shift_id,
-        COALESCE(SUM(t.total_amount), 0)::numeric AS total_amount,
+        COALESCE(SUM(ABS(t.total_amount)), 0)::numeric AS total_amount,
         COUNT(t.id)::int AS total_count,
         COALESCE((
           SELECT COUNT(te.id)
@@ -175,7 +179,8 @@ export class DashboardService {
         const commPct = party ? parseFloat(party.commission_rate) || 0 : 0;
         const hissaPct = party ? parseFloat(party.hissa_percentage) || 0 : 0;
         const linkFactor = hissaLinkFactorByParty.get(row.party_id) ?? 1;
-        const net = parseFloat(row.total_amount) * (1 - commPct / 100) * (1 - hissaPct / 100) * linkFactor;
+        // A Company slip (stored minus) counts as typed here too, like the card's total above
+        const net = Math.abs(parseFloat(row.total_amount) || 0) * (1 - commPct / 100) * (1 - hissaPct / 100) * linkFactor;
         netAmountByShift.set(row.shift_id, (netAmountByShift.get(row.shift_id) || 0) + net);
       }
     }
