@@ -8,7 +8,7 @@ import { X, Search as SearchIcon, Eye, Copy, Trash2, Plus, Edit } from 'lucide-r
 import { CopyTransactionsModal } from '../components/CopyTransactionsModal.js';
 import { HplJantriModal } from '../components/HplJantriModal.js';
 import { onTransactionsChanged } from '../utils/txSync.js';
-import { useCutFactors, cutFactorOf, roundHalfEven } from '../utils/cutConsolidate.js';
+import { useCutFactors, cutFactorOf, roundHalfEven, bookAmount } from '../utils/cutConsolidate.js';
 
 export interface TransactionItem {
   id: number;
@@ -474,8 +474,13 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
       .flatMap(t => (t.entries || []).map(e => ({ ...e, partyId: t.partyId })));
   }, [isCutConsolidated, selectedTx, list, jantriEntries]);
   const cutFactors = useCutFactors(isCutConsolidated, cellEntries.map(e => e.partyId));
+  // A party's own book (a slip opened): a Company slip's amounts as typed (see bookAmount) —
+  // live X DB 3 on 1..15 -> 45. "ALL PARTIES" (no slip opened) keeps the signed amounts.
+  const amtOf = (e: { amount: unknown }) => (selectedTx ? bookAmount(e.amount) : (Number(e.amount) || 0));
   const sumCell = (matches: typeof cellEntries) => {
-    if (!isCutConsolidated) return matches.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    if (!isCutConsolidated) return matches.reduce((sum, e) => sum + amtOf(e), 0);
+    // Cut Consolidate keeps the signed amounts: a Company ledger's book (stored minus) has no
+    // cut and shows empty, Grand Total 0 — live X DB (HYDRABAD NIGHT 02-12).
     return roundHalfEven(matches.reduce((sum, e) => sum + (Number(e.amount) || 0) * cutFactorOf(cutFactors, e.partyId), 0));
   };
 
@@ -1149,7 +1154,7 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
                 selectedTx.entries.map((ent, i) => (
                   <div key={i} className="grid grid-cols-2 py-1.5 px-3 hover:bg-slate-50 font-mono text-xs text-slate-800">
                     <span className="font-bold text-blue-700">{displayNumber(ent)}</span>
-                    <span className="text-right font-semibold">{Math.round(ent.amount)}</span>
+                    <span className="text-right font-semibold">{Math.round(bookAmount(ent.amount))}</span>
                   </div>
                 ))
               )}

@@ -134,3 +134,21 @@ export const useDeclaredNumber = (shiftId: string | number | null | undefined, d
 // or one of its haruf
 export const hlCls = (keys: Set<string>, key: string | number, base: string) =>
   keys.has(String(key)) ? `${base} hl-declared` : base;
+
+// Is the shift's result out for this date? The Declare pages (Declare Transactions, Declare Trans
+// ASC, Declare Collection) only show a day whose result is declared — live SHRI GANESH, still
+// open on 14-12 (dashboard running 9,44,002), shows nothing there. A day before the shift's open
+// date has been declared (the shift moves on only after its result); the open date follows the
+// shift's own state; a later day isn't reached yet.
+export const isShiftDeclaredOn = (
+  shift: { openDate?: string | null; declaredNumber?: string | null; status?: string | null } | null | undefined,
+  date: string,
+): boolean => {
+  if (!shift) return false;
+  const openDate = shift.openDate || '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(openDate) && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (date < openDate) return true;
+    if (date > openDate) return false;
+  }
+  return !!(shift.declaredNumber || shift.status === 'DECLARED' || shift.status === 'AUDITED');
+};

@@ -166,9 +166,23 @@ export class TransactionService {
     return out;
   }
   // The party's Comm (minus) after its 3rd Party Comm share; no 3rd Party Comm -> as before
-  static partyComm(totalSale: number, dSale: number, aSale: number, commPct: number, tpc?: { d: number; a: number }): number {
-    if (!tpc || (!tpc.d && !tpc.a)) return -(totalSale * commPct / 100);
-    return -((dSale * (commPct - tpc.d) + aSale * (commPct - tpc.a)) / 100);
+  static partyComm(totalSale: number, dSale: number, aSale: number, commPct: number, tpc?: { d: number; a: number }, akharPct?: number): number {
+    // The Akhar sale takes the Akhar commission (see akharCommPct), the rest the Dara one.
+    // Without akharPct, or when both are the same (90/10-9/10), this is the old figure exactly.
+    const aPct = akharPct === undefined ? commPct : akharPct;
+    if (!tpc || (!tpc.d && !tpc.a)) return -((totalSale * commPct + aSale * (aPct - commPct)) / 100);
+    return -((dSale * (commPct - tpc.d) + aSale * (aPct - tpc.a)) / 100);
+  }
+
+  // Akhar commission % of a party, as its Rate shows it ("80/20-9/10": Akhar 9 -> 100 - 9 x 10
+  // = 10%). Live Daily Report NEW FARIDABAD 03-12: BALJIT 80/20-9/10 D 160 / A 60 -> Comm
+  // 160 x 20% + 60 x 10% = -38 (not 220 x 20% = -44); RISHU 20/80 200 / 250 -> -65 (not -90),
+  // and HP A/C's 80/20 Hissa row 182 x 50% = -91. No Akhar rate -> the Dara commission, as before.
+  static akharCommPct(p: { akharRate?: string | null; commissionRate?: string | null } | undefined | null): number {
+    const commPct = parseFloat(p?.commissionRate || '0') || 0;
+    const akhar = parseFloat(p?.akharRate || '0') || 0;
+    if (akhar <= 0 || akhar > 10) return commPct;
+    return Math.round((100 - akhar * 10) * 100) / 100;
   }
 
   // transactions.started_at (Productivity Report: when the operator started the slip; created_at
@@ -1164,6 +1178,7 @@ export class TransactionService {
         hissaPercentage: ledgers.hissaPercentage,
         dibba: ledgers.dibba,
         akharRate: ledgers.akharRate,
+        groupName: ledgers.groupName,
       }).from(ledgers).where(inArray(ledgers.id, partyIds));
       const partyById = new Map(partyRows.map(p => [p.id, p]));
       const partyByTx = new Map(txRows.map(t => [t.id, t.partyId]));
@@ -1214,33 +1229,28 @@ export class TransactionService {
       // Main Jantri (live), Commission + Hissa off. Per slip, per number:
       //   - Dara: the slip's amount on the number (all its lines added) less the party's
       //     Commission (exact), then each Hissa share (Hissa %, then every Hissa row in turn,
-      //     each taken off what is left) rounded to whole rupees, an exact .5 going UP;
+      //     each taken off what is left), exact as well (see mainNet);
       //   - Haruf: each Andar / Bahar line worked out the same way, a tenth of it on each of its
-      //     ten numbers; the slip's tenths on a number are added and rounded (.5 to the even
-      //     rupee).
+      //     ten numbers, kept exact (see mainHaruf below).
       // The cell (all slips) is then rounded to whole rupees (.5 to even) and up to 50.
       // Live HYDRABAD 26-11 (all 100 cells, book 28,800): cell 01 = 15 + (9 - 1 - 4) + 1.5 +
       // (35 - 18) + 20 + 84 + (9 - 5) + 50 + haruf 2.5 + (1.6 + 1.2 -> 3) = 200.5 -> 200 (exact
       // shares: 200.95 -> 250); cell 22 299.5 -> 300 (exact: 302.05 -> 350). The same rule keeps
       // live HYDRABAD 23-11 (all 100 cells, 26,950) and PUNJAB DAY 18-11 (23,300).
+      // Those were fitted with each Hissa share rounded to a rupee; live HYDRABAD NIGHT /
+      // HIMALAYA 03-12 (RKC DELHI 75 -> 100, 149 -> 150, book 14,950) show it exact instead.
       const mainSlipMode = !!filters.mainJantri && !!(filters.commission || filters.hissa);
-      const roundHalfUp = (x: number) => Math.floor(Math.round(x * 1e6) / 1e6 + 0.5);
-      const roundHalfEven = (x: number) => {
-        const v = Math.round(x * 1e6) / 1e6;
-        const f = Math.floor(v);
-        const diff = v - f;
-        if (diff > 0.5) return f + 1;
-        if (diff < 0.5) return f;
-        return f % 2 === 0 ? f : f + 1;
-      };
       const mainNet = (gross: number, party: (typeof partyRows)[number] | undefined) => {
         let x = gross;
         if (!party) return x;
         if (filters.commission) x -= x * (parseFloat(party.commissionRate) || 0) / 100;
         if (filters.hissa) {
+          // Each Hissa share comes off EXACT (not rounded to a rupee): live HYDRABAD NIGHT 03-12,
+          // RKC DELHI (10%, HP A/C 25) 149 -> 134.1 - 33.525 = 100.575 -> 101 -> 150 (a rounded
+          // share 34 read 100.1 -> 100); 75 -> 50.625 -> 100; HIMALAYA 03-12 book 14,950.
           const hissaPct = parseFloat(party.hissaPercentage) || 0;
-          if (hissaPct) x -= roundHalfUp(x * hissaPct / 100);
-          for (const p of hissaLinkPctsByParty.get(party.id) || []) x -= roundHalfUp(x * p / 100);
+          if (hissaPct) x -= x * hissaPct / 100;
+          for (const p of hissaLinkPctsByParty.get(party.id) || []) x -= x * p / 100;
         }
         return Math.max(0, x);
       };
@@ -1267,6 +1277,11 @@ export class TransactionService {
         // Main Jantri (live) leaves a Dibba = YES party out altogether (HPL-Jantri keeps it):
         // live PUNJAB DAY 18-11, VINEET CHUGH (Dibba YES) out -> 23,300; with it ours read 23,550.
         if (filters.mainJantri && party?.dibba) continue;
+        // Main Jantri (live) leaves a Company ledger's slips (group "Company", X DB …) out
+        // altogether: live HYDRABAD NIGHT 02-12 with only X DB played shows an empty Main Jantri
+        // (Grand Total 0), and KR HBD 3 on 1..15 + X DB 3 on 1..15 shows KR HBD's 750 alone.
+        // HPL-Jantri and every other view keep them as before.
+        if (filters.mainJantri && party && TransactionService.isCompanyLedger(party)) continue;
         const isHaruf = e.entryType === 'HARUF_ANDAR' || e.entryType === 'HARUF_BAHAR';
 
         // Main Jantri: per slip / number, shares rounded as live (see mainNet above)
@@ -1293,7 +1308,13 @@ export class TransactionService {
         // 11,000 -> 9,900. With Hissa as well the two apply one after the other:
         // 1000 x 0.9 x 0.8 = 720 and 2000 x 0.9 x 0.5 = 900 (cells then rounded, see below).
         if ((filters.commission || filters.hpl) && party) {
-          const commPct = parseFloat(party.commissionRate) || 0;
+          // HPL-Jantri takes the Akhar commission off a haruf line (Rate "80/20-9/10" -> 10%):
+          // live HYDRABAD NIGHT 04-12, BALJIT 80/20 A4 / B4 30 -> 2.7 a number (not 2.4), cell 04
+          // 3; RISHU 20/80 B8 200 -> 18 (not 16), cell 98 120 + 18 = 138; book 619. Dara lines,
+          // and the Collection report's Commission tick, keep the Dara commission as before.
+          const commPct = filters.hpl && isHaruf
+            ? TransactionService.akharCommPct(party)
+            : (parseFloat(party.commissionRate) || 0);
           amt = amt * Math.max(0, 1 - commPct / 100);
         }
         if ((filters.hissa || filters.hpl) && party) {
@@ -1327,7 +1348,10 @@ export class TransactionService {
 
       if (mainDara && mainHaruf) {
         for (const [k, v] of mainDara) addCell(k.slice(k.indexOf('|') + 1), mainNet(v.gross, v.party));
-        for (const [k, v] of mainHaruf) addCell(k.slice(k.indexOf('|') + 1), roundHalfEven(v));
+        // Haruf tenths stay exact (like the Hissa shares); only the cell is rounded (applyLess).
+        // Live GHAZIABAD 04-12: RAVI PAWAN B1 100 -> 4.5 a number, cell 61 350.75 -> 351 -> 400
+        // (rounding the tenth .5-to-even read 350.25 -> 350, book 50 short). HIMALAYA 03-12 same.
+        for (const [k, v] of mainHaruf) addCell(k.slice(k.indexOf('|') + 1), v);
       }
     }
 
@@ -2019,7 +2043,7 @@ export class TransactionService {
       const party = partyById.get(partyId);
       const commissionRate = parseFloat(party?.commissionRate || '0');
       const hissaPct = selfHissaOf(party);
-      const commExact = TransactionService.partyComm(agg.totalSale, agg.dSale, agg.aSale, commissionRate, dailyTpc.get(partyId));
+      const commExact = TransactionService.partyComm(agg.totalSale, agg.dSale, agg.aSale, commissionRate, dailyTpc.get(partyId), TransactionService.akharCommPct(party));
       // Shown rounded (live ANSHIKA 525 -> −52, HANUMANGARH 7087 -> −709); the book keeps the exact cut
       const comm = Math.round(commExact) + 0;
       // Live: Book = Sale + Comm − Payout (O-Dara + O-Akhar); Hissa = −Book × S-Hissa%;
@@ -2738,6 +2762,7 @@ export class TransactionService {
       id: ledgers.id,
       partyName: ledgers.partyName,
       commissionRate: ledgers.commissionRate,
+      akharRate: ledgers.akharRate,
       hissaPercentage: ledgers.hissaPercentage,
       rebate: ledgers.rebate,
       hpLedgerId: ledgers.hpLedgerId,
@@ -2766,7 +2791,7 @@ export class TransactionService {
       };
       for (const [id, a] of game) {
         const l = ledgerById.get(id);
-        const comm = TransactionService.partyComm(a.totalSale, a.dSale, a.aSale, parseFloat(l?.commissionRate || '0'), allShiftTpc.get(id));
+        const comm = TransactionService.partyComm(a.totalSale, a.dSale, a.aSale, parseFloat(l?.commissionRate || '0'), allShiftTpc.get(id), TransactionService.akharCommPct(l));
         const o = get(id);
         o.comm = comm;
         o.book = a.totalSale + comm - a.payout;
@@ -3004,7 +3029,7 @@ export class TransactionService {
     const rows = saleRows.map(r => {
       const e = entryByShift.get(r.shift_id);
       const totalSale = parseFloat(r.sale) || 0;
-      const commExact = TransactionService.partyComm(totalSale, parseFloat(e?.d_sale || '0') || 0, parseFloat(e?.a_sale || '0') || 0, commPct, partyTpc.get(party.id));
+      const commExact = TransactionService.partyComm(totalSale, parseFloat(e?.d_sale || '0') || 0, parseFloat(e?.a_sale || '0') || 0, commPct, partyTpc.get(party.id), TransactionService.akharCommPct(party));
       const payout = parseFloat(e?.payout || '0') || 0;
       const book = totalSale + commExact - payout;
       const closing = roundAway(book * (100 - sHissa) / 100);
@@ -3152,7 +3177,7 @@ export class TransactionService {
   //              Self Hissa box and the Hissa Party rows naming the party itself
   // Positive = party lost (Dr to party). fromDate/toDate are inclusive days; either may be left out.
   private static async getPartyCyclePnl(
-    party: { id: number; partyName?: string | null; commissionRate: string | null; hissaPercentage: string | null },
+    party: { id: number; partyName?: string | null; commissionRate: string | null; akharRate?: string | null; hissaPercentage: string | null },
     range: { fromDate?: string; toDate?: string }
   ) {
     const conds = [eq(transactions.partyId, party.id), ne(transactions.status, 'VOIDED')];
@@ -3239,7 +3264,7 @@ export class TransactionService {
 
     const roundAway = (v: number) => Math.sign(v) * Math.round(Math.abs(v)) + 0;
     return Array.from(perCycle.values()).map(agg => {
-      const comm = TransactionService.partyComm(agg.sale, agg.dSale, agg.aSale, commPct, tpc);
+      const comm = TransactionService.partyComm(agg.sale, agg.dSale, agg.aSale, commPct, tpc, TransactionService.akharCommPct(party));
       const book = agg.sale + comm - agg.payout;
       const pnl = roundAway(book * (100 - sHissa) / 100);
       return { shiftId: agg.shiftId, shiftName: agg.result.shiftName, cycleDate: agg.day, postedAt: agg.result.postedAt, pnl };
@@ -3250,7 +3275,7 @@ export class TransactionService {
   // vouchers left out — they are the credit limit, LMT, as on All Shift / Settling) plus every
   // declared day's game result dated earlier.
   private static async getPartyBalanceBefore(
-    party: { id: number; partyName?: string | null; commissionRate: string | null; hissaPercentage: string | null },
+    party: { id: number; partyName?: string | null; commissionRate: string | null; akharRate?: string | null; hissaPercentage: string | null },
     beforeDate: string
   ) {
     const [v] = await db.select({
@@ -3447,6 +3472,7 @@ export class TransactionService {
       partyName: ledgers.partyName,
       agentId: ledgers.agentId,
       commissionRate: ledgers.commissionRate,
+      akharRate: ledgers.akharRate,
       hissaPercentage: ledgers.hissaPercentage,
     }).from(ledgers).where(isNull(ledgers.deletedAt));
 
@@ -3483,7 +3509,7 @@ export class TransactionService {
   // P&L > 0 = the party's Daily Report Debit (Dr), < 0 = its Credit (Cr). partyId: one party only.
   private static async gameResultRows(
     asOf: string,
-    ledgerRows: Array<{ id: number; partyName: string; commissionRate: string | null; hissaPercentage: string | null }>,
+    ledgerRows: Array<{ id: number; partyName: string; commissionRate: string | null; akharRate?: string | null; hissaPercentage: string | null }>,
     partyId?: number,
   ) {
     // Sale per party, shift and declared day; then Dara / Akhar sale and winning payout
@@ -3550,7 +3576,7 @@ export class TransactionService {
       const dSale = parseFloat(e?.d_sale || '0') || 0;
       const aSale = parseFloat(e?.a_sale || '0') || 0;
       const payout = parseFloat(e?.payout || '0') || 0;
-      const comm = TransactionService.partyComm(sale, dSale, aSale, parseFloat(l.commissionRate || '0') || 0, tpcByLedger.get(l.id));
+      const comm = TransactionService.partyComm(sale, dSale, aSale, parseFloat(l.commissionRate || '0') || 0, tpcByLedger.get(l.id), TransactionService.akharCommPct(l));
       const book = sale + comm - payout;
       const pnl = roundAway(book * (100 - sHissaOf(l)) / 100);
       out.push({ partyId: l.id, shiftId: srow.shift_id, day: srow.day, pnl });
@@ -3566,6 +3592,7 @@ export class TransactionService {
       id: ledgers.id,
       partyName: ledgers.partyName,
       commissionRate: ledgers.commissionRate,
+      akharRate: ledgers.akharRate,
       hissaPercentage: ledgers.hissaPercentage,
     }).from(ledgers).where(eq(ledgers.id, ledgerId));
     const [todayRow] = await pgSql<Array<{ today: string }>>`SELECT CURRENT_DATE::text AS today`;
@@ -5147,7 +5174,7 @@ export class TransactionService {
 
       // Checked against the live row: 171650 sale, Comm −17165, D-Open 1900 (×90 = 171000)
       // → book −16515, Hissa 20% = +3303, P&L −13212, Balance −579067 − 13212 = −592279.
-      const comm = TransactionService.partyComm(totalSale, dSale, aSale, commissionRate, settlingTpc.get(party.id));
+      const comm = TransactionService.partyComm(totalSale, dSale, aSale, commissionRate, settlingTpc.get(party.id), TransactionService.akharCommPct(party));
       const book = totalSale + comm - payout;
       const hissa = -(book * hissaPct / 100) + 0;
       const pnl = book + hissa;
@@ -5272,7 +5299,7 @@ export class TransactionService {
             }
           }
         }
-        const comm = TransactionService.partyComm(totalSale, dSale, aSale, commissionRate, tpcPct);
+        const comm = TransactionService.partyComm(totalSale, dSale, aSale, commissionRate, tpcPct, TransactionService.akharCommPct(party));
         const book = totalSale + comm - payout;
         const hissa = -(book * hissaPct / 100) + 0;
         const net = book + hissa;

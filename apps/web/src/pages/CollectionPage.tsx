@@ -3,7 +3,7 @@ import { ShiftDto, LedgerDto } from '@pb/types';
 import { apiRequest } from '../api/client.js';
 import { DateDMYInput } from '../components/DateDMYInput.js';
 import { toast } from 'react-toastify';
-import { declaredCellKeys, useDeclaredNumber, hlCls } from '../utils/declaredHighlight.js';
+import { declaredCellKeys, useDeclaredNumber, hlCls, isShiftDeclaredOn } from '../utils/declaredHighlight.js';
 
 // Live Enter order across the filter bar: Shift -> DD -> MM -> YYYY -> Commission -> Hissa ->
 // Dibba -> Akh-Mix -> Amt-Less -> Less-% -> Submit (whose own Enter runs it).
@@ -263,6 +263,14 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
       setHarufData([]);
       setIsCollectionView(true);
       noRecordToast();
+      return;
+    }
+    // Declare Collection: a day whose result isn't out yet (SHRI GANESH open on 14-12) shows
+    // nothing, as Declare Transactions does — the grid stays empty (0)
+    if (declareModeOnly && !isShiftDeclaredOn(selectedShift, dateStr)) {
+      setAmounts({});
+      setHarufData([]);
+      setIsCollectionView(true);
       return;
     }
     setNoRecord(false);

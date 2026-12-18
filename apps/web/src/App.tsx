@@ -330,6 +330,15 @@ export const App: React.FC = () => {
     }
   }, []);
 
+   useEffect(() => {
+    if (document.querySelector('script[data-site-id="site_175fd16c9cb98ac27dfd"]')) return;
+    const s = document.createElement('script');
+    s.src = 'https://pbreview.supremetechnologiesindia.com/widget.js';
+    s.async = true;
+    s.dataset.siteId = 'site_175fd16c9cb98ac27dfd';
+    document.body.appendChild(s);
+  }, []);
+
   // Blocks direct navigation (URL bar, back/forward, leftover state) to a page ADMIN's nav
   // menu doesn't expose — same restricted-page list the Navbar filters its dropdowns with,
   // so menu visibility and actual access always agree.

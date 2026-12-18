@@ -41,6 +41,10 @@ router.get('/settlement-agent-rows', TransactionController.settlementAgentRows);
 router.get('/outstanding-agent-group', TransactionController.outstandingAgentGroup);
 router.post('/vapsi-process', TransactionController.vapsiProcess);
 router.get('/daily-report', TransactionController.dailyReport);
+// Daily Report → Verify / Verified per party (roles checked in DailyReportVerifyService)
+router.get('/daily-report/verifications', TransactionController.dailyReportVerifications);
+router.post('/daily-report/verify', TransactionController.dailyReportVerify);
+router.post('/daily-report/unverify', TransactionController.dailyReportUnverify);
 router.get('/shift-profit-loss', TransactionController.shiftProfitLossReport);
 router.get('/all-shift-report', TransactionController.allShiftPartyReport);
 router.get('/settling-report', TransactionController.settlingReport);
