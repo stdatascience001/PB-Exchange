@@ -572,6 +572,67 @@ export async function runMigrations() {
       created_at TIMESTAMP NOT NULL DEFAULT NOW(),
       CONSTRAINT unique_staff_salary_month UNIQUE(staff_id, month)
     );
+
+    -- Chat app (apps/android-chat-app). Same DDL as apps/api/src/modules/chat/chat.db.ts, which
+    -- also creates these on first use. Users are the ledgers; ledgers gains three chat_* columns.
+    ALTER TABLE ledgers ADD COLUMN IF NOT EXISTS chat_password_hash VARCHAR(255);
+    ALTER TABLE ledgers ADD COLUMN IF NOT EXISTS chat_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE ledgers ADD COLUMN IF NOT EXISTS chat_must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+    CREATE TABLE IF NOT EXISTS chat_sessions (
+      id SERIAL PRIMARY KEY,
+      sid VARCHAR(64) NOT NULL UNIQUE,
+      ledger_id INTEGER NOT NULL,
+      refresh_hash VARCHAR(128) NOT NULL,
+      device VARCHAR(150),
+      ip_address VARCHAR(45),
+      push_token VARCHAR(255),
+      created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+      last_seen_at TIMESTAMP NOT NULL DEFAULT NOW(),
+      expires_at TIMESTAMP NOT NULL,
+      revoked_at TIMESTAMP,
+      revoke_reason VARCHAR(30)
+    );
+    CREATE INDEX IF NOT EXISTS chat_sessions_ledger_idx ON chat_sessions(ledger_id, revoked_at);
+    CREATE TABLE IF NOT EXISTS chat_entry_batches (
+      id SERIAL PRIMARY KEY,
+      batch_uid VARCHAR(64) NOT NULL UNIQUE,
+      ledger_id INTEGER NOT NULL,
+      shift_id INTEGER NOT NULL,
+      business_date VARCHAR(10) NOT NULL,
+      total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+      entry_count INTEGER NOT NULL DEFAULT 0,
+      status VARCHAR(12) NOT NULL DEFAULT 'PENDING',
+      note VARCHAR(255),
+      reject_reason VARCHAR(255),
+      last_error VARCHAR(255),
+      transaction_id INTEGER,
+      action_by VARCHAR(100),
+      action_at TIMESTAMP,
+      created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS chat_entry_batches_date_idx ON chat_entry_batches(business_date, shift_id, status);
+    CREATE INDEX IF NOT EXISTS chat_entry_batches_ledger_idx ON chat_entry_batches(ledger_id, created_at);
+  ALTER TABLE chat_entry_batches ADD COLUMN IF NOT EXISTS edit_count INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE chat_entry_batches ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;
+    CREATE TABLE IF NOT EXISTS chat_entries (
+      id SERIAL PRIMARY KEY,
+      batch_id INTEGER NOT NULL REFERENCES chat_entry_batches(id) ON DELETE CASCADE,
+      entry_type VARCHAR(20) NOT NULL,
+      number_value VARCHAR(10) NOT NULL,
+      amount NUMERIC(12, 2) NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS chat_entries_batch_idx ON chat_entries(batch_id);
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id SERIAL PRIMARY KEY,
+      ledger_id INTEGER NOT NULL,
+      sender VARCHAR(10) NOT NULL,
+      sender_name VARCHAR(100) NOT NULL,
+      body TEXT NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+      read_at TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS chat_messages_ledger_idx ON chat_messages(ledger_id, created_at);
   `;
 
   await sql.unsafe(ddl);

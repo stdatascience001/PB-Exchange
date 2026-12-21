@@ -66,6 +66,8 @@ import { PlBeforeAfterDeclarePage } from './pages/PlBeforeAfterDeclarePage.js';
 import { TransAfterTimingPage } from './pages/TransAfterTimingPage.js';
 import { MessageManagePage } from './pages/MessageManagePage.js';
 import { FlashMessageManagePage } from './pages/FlashMessageManagePage.js';
+import { ChatNumbersPage } from './pages/ChatNumbersPage.js';
+import { ChatUsersPage } from './pages/ChatUsersPage.js';
 import { StaffAttendancePage } from './pages/StaffAttendancePage.js';
 import { PayrollAttendancePage } from './pages/PayrollAttendancePage.js';
 import { SalaryRegisterPage } from './pages/SalaryRegisterPage.js';
@@ -173,6 +175,9 @@ const PATH_TO_PAGE: Record<string, string> = {
   '/rpt_trans_after_timing': 'trans-after-timing',
   '/msg_manage': 'message-manage',
   '/flash_msg_manage': 'flash-message-manage',
+  // Chat app (apps/android-chat-app) — admin side
+  '/chat_numbers': 'chat-numbers',
+  '/chat_users': 'chat-users',
   '/rpt_staff_attendance': 'staff-attendance',
   // Live panel's own spelling of this page's address
   '/rpt_staff_attandance': 'staff-attendance',
@@ -243,6 +248,8 @@ const PAGE_TO_PATH: Record<string, string> = {
   'trans-after-timing': '/rpt_trans_after_timing',
   'message-manage': '/msg_manage',
   'flash-message-manage': '/flash_msg_manage',
+  'chat-numbers': '/chat_numbers',
+  'chat-users': '/chat_users',
   'staff-attendance': '/rpt_staff_attendance',
   'payroll-attendance-manage': '/payroll_attendance',
   'salary-register': '/payroll_salary_register',
@@ -603,6 +610,8 @@ export const App: React.FC = () => {
     'trans-after-timing',
     'message-manage',
     'flash-message-manage',
+    'chat-numbers',
+    'chat-users',
     'staff-attendance',
     'payroll-attendance-manage',
     'salary-register',
@@ -843,6 +852,8 @@ export const App: React.FC = () => {
           {currentPage === 'trans-after-timing' && <TransAfterTimingPage />}
           {currentPage === 'message-manage' && <MessageManagePage />}
           {currentPage === 'flash-message-manage' && <FlashMessageManagePage />}
+          {currentPage === 'chat-numbers' && <ChatNumbersPage />}
+          {currentPage === 'chat-users' && <ChatUsersPage />}
           {currentPage === 'staff-attendance' && <StaffAttendancePage />}
           {currentPage === 'payroll-attendance-manage' && <PayrollAttendancePage />}
           {currentPage === 'salary-register' && <SalaryRegisterPage />}

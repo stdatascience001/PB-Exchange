@@ -1,0 +1,17 @@
+import type { ChatBatch } from '../api/types';
+
+export type TabParamList = {
+  Home: undefined;
+  // editBatch: a PENDING entry opened from My Entries → Edit (its numbers are loaded to change)
+  AddNumber: { shiftId?: number; editBatch?: ChatBatch } | undefined;
+  MyEntries: undefined;
+  Chat: undefined;
+  Profile: undefined;
+};
+
+export type RootStackParamList = {
+  Login: undefined;
+  ForceChangePassword: undefined;
+  Main: undefined;
+  ChangePassword: undefined;
+};
