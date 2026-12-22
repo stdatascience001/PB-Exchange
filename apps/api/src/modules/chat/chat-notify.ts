@@ -56,14 +56,14 @@ export async function notifyResultDeclared(
       return [...inserted];
     });
 
-    for (const r of sent) publishChatEvent({ type: 'message', ledgerId: r.ledger_id, messageId: r.id, sender: 'ADMIN' });
+    for (const r of sent) publishChatEvent({ type: 'message', ledgerId: r.ledger_id, messageId: r.id, sender: 'ADMIN', thread: 'result' });
     console.log(`[Chat] Result message: ${shiftName} ${date} ${winningNumber} → ${sent.length} user(s) who played`);
 
     // Phone notifications, a few at a time so a long list doesn't flood the push service
     const title = `${shiftName} Result: ${winningNumber}`;
     for (let i = 0; i < sent.length; i += 10) {
       await Promise.all(sent.slice(i, i + 10).map(r =>
-        pushToLedger(r.ledger_id, title, `Date: ${date}`, { messageId: r.id, type: 'result' })));
+        pushToLedger(r.ledger_id, title, `Date: ${date}`, { messageId: r.id, type: 'result' }, 'result')));
     }
   } catch (err) {
     console.error('[Chat] Result message failed:', err);

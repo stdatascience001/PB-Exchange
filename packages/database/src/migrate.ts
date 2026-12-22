@@ -651,6 +651,34 @@ export async function runMigrations() {
     ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;
     ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP;
     ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS original_body TEXT;
+    -- reply: the message this one answers
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to_id INTEGER;
+    -- voice message (audio file on the API server's disk)
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS kind VARCHAR(10) NOT NULL DEFAULT 'text';
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_path VARCHAR(255);
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_mime VARCHAR(50);
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_size INTEGER;
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS duration_ms INTEGER;
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_width INTEGER;
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_height INTEGER;
+    -- Notification settings of a chat user (Profile → Notifications). No row = all defaults (on).
+    CREATE TABLE IF NOT EXISTS chat_notification_settings (
+      ledger_id INTEGER PRIMARY KEY,
+      enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      mobile_push BOOLEAN NOT NULL DEFAULT TRUE,
+      desktop BOOLEAN NOT NULL DEFAULT FALSE,
+      messages BOOLEAN NOT NULL DEFAULT TRUE,
+      entries BOOLEAN NOT NULL DEFAULT TRUE,
+      results BOOLEAN NOT NULL DEFAULT TRUE,
+      sound BOOLEAN NOT NULL DEFAULT TRUE,
+      preview BOOLEAN NOT NULL DEFAULT TRUE,
+      mute_admin BOOLEAN NOT NULL DEFAULT FALSE,
+      mute_result BOOLEAN NOT NULL DEFAULT FALSE,
+      dnd_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      dnd_from VARCHAR(5) NOT NULL DEFAULT '23:00',
+      dnd_to VARCHAR(5) NOT NULL DEFAULT '08:00',
+      updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+    );
   `;
 
   await sql.unsafe(ddl);

@@ -1,5 +1,6 @@
 import { sql as pgSql } from '@pb/database';
 import { redisPublisher } from '../../config/redisPubSub.js';
+import { getNotificationSettings, inDnd, wantsNotification, HIDDEN_PREVIEW, NotificationKind } from './chat-notification-settings.js';
 
 // Live updates for the chat app. Every change publishes a small event on one Redis channel; each
 // API process forwards it to its own open streams (GET /chat/stream). With Redis down nothing
@@ -8,7 +9,8 @@ export const CHAT_EVENTS_CHANNEL = 'chat:events';
 
 export type ChatEvent =
   | { type: 'entry'; ledgerId: number; batchId: number; status: string }
-  | { type: 'message'; ledgerId: number; messageId: number; sender: 'USER' | 'ADMIN' };
+  // thread: 'result' for a result message (the app's desktop notification tells them apart)
+  | { type: 'message'; ledgerId: number; messageId: number; sender: 'USER' | 'ADMIN'; thread?: 'admin' | 'result' };
 
 export function publishChatEvent(event: ChatEvent) {
   redisPublisher.publish(CHAT_EVENTS_CHANNEL, JSON.stringify({ ...event, at: Date.now() })).catch((err) => {
@@ -18,9 +20,17 @@ export function publishChatEvent(event: ChatEvent) {
 
 // Push notification to the ledger's phone (Expo push service), best effort: a failure never
 // stops the action that caused it. CHAT_PUSH_DISABLED=true turns it off.
-export async function pushToLedger(ledgerId: number, title: string, body: string, data: Record<string, unknown> = {}) {
+// The user's own Notification settings (Profile → Notifications) decide per kind: all off, mobile
+// push off, that kind off, chat muted or Do Not Disturb time = no push; Sound off = silent push;
+// Preview off = a plain text in place of the message.
+export async function pushToLedger(
+  ledgerId: number, title: string, body: string, data: Record<string, unknown> = {}, kind: NotificationKind = 'message',
+) {
   if (process.env.CHAT_PUSH_DISABLED === 'true') return;
   try {
+    const prefs = await getNotificationSettings(ledgerId);
+    if (!prefs.mobilePush || !wantsNotification(prefs, kind) || inDnd(prefs)) return;
+    if (!prefs.preview) body = HIDDEN_PREVIEW[kind];
     const rows = await pgSql<Array<{ push_token: string }>>`
       SELECT push_token FROM chat_sessions
       WHERE ledger_id = ${ledgerId} AND revoked_at IS NULL AND push_token IS NOT NULL AND expires_at > NOW()`;
@@ -29,7 +39,12 @@ export async function pushToLedger(ledgerId: number, title: string, body: string
     const res = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(tokens.map(to => ({ to, title, body, data, sound: 'default', priority: 'high' }))),
+      // channelId 'silent' is the app's no-sound Android channel (push.ts)
+      body: JSON.stringify(tokens.map(to => ({
+        to, title, body, data: { ...data, kind }, priority: 'high',
+        sound: prefs.sound ? 'default' : null,
+        channelId: prefs.sound ? 'default' : 'silent',
+      }))),
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) console.warn('[Chat] Push send warning:', res.status);

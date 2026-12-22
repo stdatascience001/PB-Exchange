@@ -6,10 +6,11 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../store/auth';
+import { useNotificationSettings } from '../store/notifications';
 import { useThemeMode } from '../store/theme';
 import { colors, shadow, space, themedStyles, dk, ThemeMode } from '../theme';
 
-// Profile: the party, its User Name and account state, Appearance (Light / Dark), Change Password and Logout
+// Profile: the party, its User Name and account state, Appearance (Light / Dark), Notifications, Change Password and Logout
 export function ProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const user = useAuth((s) => s.user);
@@ -17,6 +18,10 @@ export function ProfileScreen() {
   const locked = !!user?.isLocked;
   const mode = useThemeMode((s) => s.mode);
   const setMode = useThemeMode((s) => s.setMode);
+  const notif = useNotificationSettings((s) => s.settings);
+  const notifSummary = !notif.enabled ? 'Off'
+    : notif.dndEnabled ? `On · Do Not Disturb ${notif.dndFrom}–${notif.dndTo}`
+      : notif.sound ? 'On' : 'On · Silent';
 
   const modeOption = (value: ThemeMode, icon: keyof typeof Ionicons.glyphMap, label: string) => {
     const on = mode === value;
@@ -93,6 +98,22 @@ export function ProfileScreen() {
             </View>
           </View>
         </View>
+
+        {/* Notifications: opens the settings screen */}
+        <Pressable
+          onPress={() => navigation.navigate('NotificationSettings')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.card, { marginTop: space.lg }, pressed && { opacity: 0.8 }]}
+        >
+          <View style={styles.row}>
+            <Ionicons name={notif.enabled ? 'notifications-outline' : 'notifications-off-outline'} size={18} color={colors.accent} style={styles.rowIcon} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>NOTIFICATIONS</Text>
+              <Text style={styles.modeValue}>{notifSummary}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </View>
+        </Pressable>
 
         <Pressable
           onPress={() => navigation.navigate('ChangePassword')}

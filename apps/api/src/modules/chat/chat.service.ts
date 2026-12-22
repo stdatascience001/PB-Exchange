@@ -4,6 +4,7 @@ import { AppError, NotFoundError } from '../../common/errors.js';
 import { ShiftService } from '../shifts/shift.service.js';
 import { ensureChatTables } from './chat.db.js';
 import { publishChatEvent } from './chat.events.js';
+import { saveVoice, discardVoice, signedVoiceUrl, VOICE_BODY, saveImage, signedImageUrl, IMAGE_BODY } from './chat-media.js';
 import type { ChatUser } from './chat-auth.middleware.js';
 
 // The ledger's side of the chat app: open shifts, numbers sent for a shift (a PENDING batch that
@@ -245,14 +246,60 @@ function toMessage(r: any, viewer: 'USER' | 'ADMIN') {
     deletedAt: deleted ? new Date(r.deleted_at).toISOString() : null,
     // ADMIN only: the text before the first edit
     ...(viewer === 'ADMIN' && r.original_body != null ? { originalBody: r.original_body as string } : {}),
+    // Voice message: a signed link to play it (none for the app once the user deleted it)
+    kind: (r.kind === 'voice' || r.kind === 'image' ? r.kind : 'text') as 'text' | 'voice' | 'image',
+    voice: r.kind === 'voice' && !(deleted && viewer === 'USER')
+      ? { url: signedVoiceUrl(r.id, viewer), durationMs: Number(r.duration_ms) || 0 }
+      : null,
+    // Photo message: a signed link to the picture and its size (none for the app once deleted)
+    image: r.kind === 'image' && !(deleted && viewer === 'USER')
+      ? { url: signedImageUrl(r.id, viewer), width: Number(r.media_width) || null, height: Number(r.media_height) || null }
+      : null,
+    // Reply: a short copy of the message this one answers (reply_* columns, see withReplies)
+    replyTo: r.reply_to_id && r.reply_sender ? {
+      id: r.reply_to_id as number,
+      sender: r.reply_sender as 'USER' | 'ADMIN',
+      senderName: r.reply_sender_name as string,
+      body: r.reply_deleted_at && viewer === 'USER' ? '' : String(r.reply_body ?? '').slice(0, 300),
+      deleted: !!r.reply_deleted_at,
+    } : null,
   };
+}
+
+// Adds the replied-to message (reply_sender, reply_sender_name, reply_body, reply_deleted_at) to
+// rows that have a reply_to_id — only from the same ledger's conversation
+async function withReplies(ledgerId: number, rows: any[]): Promise<any[]> {
+  const ids = [...new Set(rows.map(r => r.reply_to_id).filter((x): x is number => Number.isInteger(x) && x > 0))];
+  if (ids.length === 0) return rows;
+  const parents = await pgSql<any[]>`
+    SELECT id, sender, sender_name, body, deleted_at FROM chat_messages
+    WHERE ledger_id = ${ledgerId} AND id = ANY(${pgSql.array(ids)}::int[])`;
+  const byId = new Map(parents.map(p => [p.id, p]));
+  return rows.map(r => {
+    const p = r.reply_to_id ? byId.get(r.reply_to_id) : undefined;
+    return p ? { ...r, reply_sender: p.sender, reply_sender_name: p.sender_name, reply_body: p.body, reply_deleted_at: p.deleted_at } : r;
+  });
+}
+
+const isResultRow = (r: { sender: string; sender_name: string }) => r.sender === 'ADMIN' && r.sender_name === 'Result';
+
+// A reply has to answer a message of the same conversation (Admin chat), not deleted
+async function validReplyTarget(ledgerId: number, replyToId: unknown): Promise<number | null> {
+  if (replyToId === undefined || replyToId === null || replyToId === '') return null;
+  const id = Number(replyToId);
+  if (!Number.isInteger(id) || id <= 0) throw new AppError('Invalid reply message', 400, 'VALIDATION_ERROR');
+  const [p] = await pgSql<any[]>`SELECT id, sender, sender_name, deleted_at FROM chat_messages WHERE id = ${id} AND ledger_id = ${ledgerId}`;
+  if (!p) throw new NotFoundError('The message you replied to was not found');
+  if (isResultRow(p)) throw new AppError('Results cannot be replied to', 400, 'REPLY_RESULT');
+  if (p.deleted_at) throw new AppError('The message you replied to was deleted', 409, 'MESSAGE_DELETED');
+  return id;
 }
 
 // The user's own plain message, not deleted and not yet read by an admin — else a clear refusal
 async function ownEditableMessage(ledgerId: number, messageId: number) {
   if (!Number.isInteger(messageId) || messageId <= 0) throw new NotFoundError('Message not found');
   const [m] = await pgSql<any[]>`
-    SELECT id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body
+    SELECT id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body, reply_to_id, kind, duration_ms, media_width, media_height
     FROM chat_messages WHERE id = ${messageId} AND ledger_id = ${ledgerId}`;
   if (!m || m.sender !== 'USER') throw new NotFoundError('Message not found');
   if (m.deleted_at) throw new AppError('This message is already deleted', 409, 'MESSAGE_DELETED');
@@ -433,10 +480,10 @@ export class ChatService {
   static async messages(ledgerId: number, beforeId?: number, limit = 50, thread?: ChatThread, viewer: 'USER' | 'ADMIN' = 'USER') {
     await ensureChatTables();
     const rows = await pgSql<any[]>`
-      SELECT id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body FROM chat_messages
+      SELECT id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body, reply_to_id, kind, duration_ms, media_width, media_height FROM chat_messages
       WHERE ledger_id = ${ledgerId} ${beforeId ? pgSql`AND id < ${beforeId}` : pgSql``} ${threadCond(thread)}
       ORDER BY id DESC LIMIT ${Math.min(Math.max(limit, 1), 200)}`;
-    return rows.reverse().map(r => toMessage(r, viewer));
+    return (await withReplies(ledgerId, rows)).reverse().map(r => toMessage(r, viewer));
   }
 
   // ---- the user's edit / delete of its own message (only until an admin has read it) ----------
@@ -447,17 +494,19 @@ export class ChatService {
     if (!text) throw new AppError('Message is empty', 400);
     if (text.length > 2000) throw new AppError('Message is too long (2000 characters at most)', 400);
     const current = await ownEditableMessage(ledgerId, messageId);
-    if (current.body === text) return toMessage(current, 'USER');
+    if (current.kind === 'voice') throw new AppError('A voice message cannot be edited', 400, 'VOICE_MESSAGE');
+    if (current.kind === 'image') throw new AppError('A photo cannot be edited', 400, 'IMAGE_MESSAGE');
+    if (current.body === text) return toMessage((await withReplies(ledgerId, [current]))[0], 'USER');
     // one atomic update: refused if the admin read it in the meantime
     const [row] = await pgSql<any[]>`
       UPDATE chat_messages
       SET body = ${text}, edited_at = NOW(), original_body = COALESCE(original_body, body)
       WHERE id = ${messageId} AND ledger_id = ${ledgerId} AND sender = 'USER'
-        AND read_at IS NULL AND deleted_at IS NULL
-      RETURNING id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body`;
+        AND read_at IS NULL AND deleted_at IS NULL AND kind NOT IN ('voice', 'image')
+      RETURNING id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body, reply_to_id, kind, duration_ms, media_width, media_height`;
     if (!row) throw new AppError('The admin has already read this message, so it can no longer be edited', 409, 'MESSAGE_READ');
     publishChatEvent({ type: 'message', ledgerId, messageId, sender: 'USER' });
-    return toMessage(row, 'USER');
+    return toMessage((await withReplies(ledgerId, [row]))[0], 'USER');
   }
 
   static async deleteMessage(ledgerId: number, messageId: number) {
@@ -467,22 +516,25 @@ export class ChatService {
       UPDATE chat_messages SET deleted_at = NOW()
       WHERE id = ${messageId} AND ledger_id = ${ledgerId} AND sender = 'USER'
         AND read_at IS NULL AND deleted_at IS NULL
-      RETURNING id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body`;
+      RETURNING id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body, reply_to_id, kind, duration_ms, media_width, media_height`;
     if (!row) throw new AppError('The admin has already read this message, so it can no longer be deleted', 409, 'MESSAGE_READ');
     publishChatEvent({ type: 'message', ledgerId, messageId, sender: 'USER' });
-    return toMessage(row, 'USER');
+    return toMessage((await withReplies(ledgerId, [row]))[0], 'USER');
   }
 
-  static async sendMessage(ledgerId: number, sender: 'USER' | 'ADMIN', senderName: string, body: unknown) {
+  // replyToId (optional): the message this one answers, from the same Admin chat
+  static async sendMessage(ledgerId: number, sender: 'USER' | 'ADMIN', senderName: string, body: unknown, replyToId?: unknown) {
     await ensureChatTables();
     const text = typeof body === 'string' ? body.trim() : '';
     if (!text) throw new AppError('Message is empty', 400);
     if (text.length > 2000) throw new AppError('Message is too long (2000 characters at most)', 400);
+    const replyTo = await validReplyTarget(ledgerId, replyToId);
     const [row] = await pgSql<any[]>`
-      INSERT INTO chat_messages (ledger_id, sender, sender_name, body)
-      VALUES (${ledgerId}, ${sender}, ${senderName.slice(0, 100)}, ${text})
-      RETURNING id, sender, sender_name, body, created_at, read_at`;
+      INSERT INTO chat_messages (ledger_id, sender, sender_name, body, reply_to_id)
+      VALUES (${ledgerId}, ${sender}, ${senderName.slice(0, 100)}, ${text}, ${replyTo})
+      RETURNING id, sender, sender_name, body, created_at, read_at, reply_to_id, kind, duration_ms, media_width, media_height`;
     publishChatEvent({ type: 'message', ledgerId, messageId: row.id, sender });
+    const [full] = await withReplies(ledgerId, [row]);
     return {
       id: row.id,
       sender: row.sender as 'USER' | 'ADMIN',
@@ -492,7 +544,58 @@ export class ChatService {
       readAt: null,
       editedAt: null,
       deletedAt: null,
+      replyTo: toMessage(full, sender).replyTo,
+      kind: 'text' as const,
+      voice: null,
+      image: null,
     };
+  }
+
+  // Voice message: audio = the recording as base64, durationMs = its length (2 minutes at most).
+  // The file is saved first; if the message can't be stored the file is removed again.
+  static async sendVoice(
+    ledgerId: number, sender: 'USER' | 'ADMIN', senderName: string,
+    audio: unknown, durationMs: unknown, replyToId?: unknown,
+  ) {
+    await ensureChatTables();
+    const replyTo = await validReplyTarget(ledgerId, replyToId);
+    const saved = await saveVoice(ledgerId, audio, durationMs);
+    let row: any;
+    try {
+      [row] = await pgSql<any[]>`
+        INSERT INTO chat_messages (ledger_id, sender, sender_name, body, reply_to_id, kind, media_path, media_mime, media_size, duration_ms)
+        VALUES (${ledgerId}, ${sender}, ${senderName.slice(0, 100)}, ${VOICE_BODY}, ${replyTo}, 'voice',
+                ${saved.mediaPath}, ${saved.mime}, ${saved.size}, ${saved.durationMs})
+        RETURNING id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body, reply_to_id, kind, duration_ms, media_width, media_height`;
+    } catch (err) {
+      await discardVoice(saved.mediaPath);
+      throw err;
+    }
+    publishChatEvent({ type: 'message', ledgerId, messageId: row.id, sender });
+    return toMessage((await withReplies(ledgerId, [row]))[0], sender);
+  }
+
+  // Photo message: image = the picture as base64 (JPG / PNG / GIF / WEBP, 1.4 MB at most).
+  // The file is saved first; if the message can't be stored the file is removed again.
+  static async sendImage(
+    ledgerId: number, sender: 'USER' | 'ADMIN', senderName: string, image: unknown, replyToId?: unknown,
+  ) {
+    await ensureChatTables();
+    const replyTo = await validReplyTarget(ledgerId, replyToId);
+    const saved = await saveImage(ledgerId, image);
+    let row: any;
+    try {
+      [row] = await pgSql<any[]>`
+        INSERT INTO chat_messages (ledger_id, sender, sender_name, body, reply_to_id, kind, media_path, media_mime, media_size, media_width, media_height)
+        VALUES (${ledgerId}, ${sender}, ${senderName.slice(0, 100)}, ${IMAGE_BODY}, ${replyTo}, 'image',
+                ${saved.mediaPath}, ${saved.mime}, ${saved.size}, ${saved.width}, ${saved.height})
+        RETURNING id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body, reply_to_id, kind, duration_ms, media_width, media_height`;
+    } catch (err) {
+      await discardVoice(saved.mediaPath);
+      throw err;
+    }
+    publishChatEvent({ type: 'message', ledgerId, messageId: row.id, sender });
+    return toMessage((await withReplies(ledgerId, [row]))[0], sender);
   }
 
   // Marks the other side's messages as read (thread: only that conversation's, app only)

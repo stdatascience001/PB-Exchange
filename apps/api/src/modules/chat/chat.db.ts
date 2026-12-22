@@ -81,6 +81,17 @@ export const CHAT_DDL = `
   ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;
   ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP;
   ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS original_body TEXT;
+  -- Reply: the message this one answers (same ledger's conversation)
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to_id INTEGER;
+  -- Voice message: kind 'voice', the audio file on the API server's disk (chat-media.ts)
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS kind VARCHAR(10) NOT NULL DEFAULT 'text';
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_path VARCHAR(255);
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_mime VARCHAR(50);
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_size INTEGER;
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS duration_ms INTEGER;
+  -- Photo message: kind 'image', size of the picture (for the bubble's shape)
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_width INTEGER;
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_height INTEGER;
 
   -- Result message sent after a declare: one row per user, shift, date and result number, so the
   -- same result is never sent to a user twice (a corrected result after UnDeclare is a new row)
@@ -95,6 +106,24 @@ export const CHAT_DDL = `
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     UNIQUE (ledger_id, shift_id, cycle_date, winning_number)
   );
+  -- Notification settings of a chat user (Profile → Notifications). No row = all defaults (on).
+  CREATE TABLE IF NOT EXISTS chat_notification_settings (
+    ledger_id INTEGER PRIMARY KEY,
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    mobile_push BOOLEAN NOT NULL DEFAULT TRUE,
+    desktop BOOLEAN NOT NULL DEFAULT FALSE,
+    messages BOOLEAN NOT NULL DEFAULT TRUE,
+    entries BOOLEAN NOT NULL DEFAULT TRUE,
+    results BOOLEAN NOT NULL DEFAULT TRUE,
+    sound BOOLEAN NOT NULL DEFAULT TRUE,
+    preview BOOLEAN NOT NULL DEFAULT TRUE,
+    mute_admin BOOLEAN NOT NULL DEFAULT FALSE,
+    mute_result BOOLEAN NOT NULL DEFAULT FALSE,
+    dnd_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    dnd_from VARCHAR(5) NOT NULL DEFAULT '23:00',
+    dnd_to VARCHAR(5) NOT NULL DEFAULT '08:00',
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+  );
 `;
 
 let ready: Promise<void> | null = null;
@@ -104,11 +133,12 @@ export function ensureChatTables(): Promise<void> {
     ready = pgSql<Array<{ n: number }>>`
       SELECT (CASE WHEN to_regclass('public.chat_messages') IS NOT NULL THEN 1 ELSE 0 END
             + CASE WHEN to_regclass('public.chat_result_notices') IS NOT NULL THEN 1 ELSE 0 END
+            + CASE WHEN to_regclass('public.chat_notification_settings') IS NOT NULL THEN 1 ELSE 0 END
             + (SELECT COUNT(*)::int FROM information_schema.columns
                WHERE (table_name = 'ledgers' AND column_name IN ('chat_password_hash', 'chat_enabled', 'chat_must_change_password'))
                   OR (table_name = 'chat_entry_batches' AND column_name = 'edit_count')
-                  OR (table_name = 'chat_messages' AND column_name IN ('edited_at', 'deleted_at', 'original_body')))) AS n`
-      .then(([r]) => (r?.n === 9 ? undefined : pgSql.unsafe(CHAT_DDL).then(() => undefined)))
+                  OR (table_name = 'chat_messages' AND column_name IN ('edited_at', 'deleted_at', 'original_body', 'reply_to_id', 'kind', 'media_path', 'media_mime', 'media_size', 'duration_ms', 'media_width', 'media_height')))) AS n`
+      .then(([r]) => (r?.n === 18 ? undefined : pgSql.unsafe(CHAT_DDL).then(() => undefined)))
       .catch((err) => {
         ready = null;
         throw err;

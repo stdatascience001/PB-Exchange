@@ -24,7 +24,9 @@
         "INTERNET",
         "ACCESS_NETWORK_STATE",
         "VIBRATE",
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "RECORD_AUDIO",
+        "CAMERA"
       ]
     },
     "ios": {
@@ -36,6 +38,20 @@
     },
     "plugins": [
       "expo-secure-store",
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow PB Chat to use the microphone to record voice messages."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow PB Chat to choose photos to send in chat.",
+          "cameraPermission": "Allow PB Chat to use the camera to take photos to send in chat.",
+          "microphonePermission": false
+        }
+      ],
       [
         "expo-notifications",
         {

@@ -9,6 +9,8 @@ import { authenticateChatUser, authenticateChatStream, requirePasswordChanged, f
 import { ChatService, parseThread } from './chat.service.js';
 import { ChatAdminService } from './chat-admin.service.js';
 import { CHAT_EVENTS_CHANNEL } from './chat.events.js';
+import { getNotificationSettings, saveNotificationSettings } from './chat-notification-settings.js';
+import { serveVoice, serveImage } from './chat-media.js';
 
 // Chat app (apps/android-chat-app) API — three routers:
 //   /chat-auth   the ledger's login (public + its own token)
@@ -100,7 +102,7 @@ chat.get('/messages', requirePasswordChanged, h(req => ChatService.messages(
 // Chat list: Admin chat + Result chat, each with last message and unread count
 chat.get('/threads', requirePasswordChanged, h(req => ChatService.threads(req.chatUser!.ledgerId)));
 chat.post('/messages', requirePasswordChanged, submitLimit, h(req => ChatService.sendMessage(
-  req.chatUser!.ledgerId, 'USER', req.chatUser!.partyName, req.body?.body,
+  req.chatUser!.ledgerId, 'USER', req.chatUser!.partyName, req.body?.body, req.body?.replyToId,
 ), 'Message sent'));
 // The user's own message: edit / delete, only until an admin has read it (not entry messages)
 chat.put('/messages/:id', requirePasswordChanged, submitLimit, h(req => ChatService.editMessage(
@@ -109,8 +111,21 @@ chat.put('/messages/:id', requirePasswordChanged, submitLimit, h(req => ChatServ
 chat.delete('/messages/:id', requirePasswordChanged, submitLimit, h(req => ChatService.deleteMessage(
   req.chatUser!.ledgerId, idParam(req),
 ), 'Message deleted'));
+// Voice message: { audio: base64, durationMs, replyToId? }
+chat.post('/messages/voice', requirePasswordChanged, submitLimit, h(req => ChatService.sendVoice(
+  req.chatUser!.ledgerId, 'USER', req.chatUser!.partyName, req.body?.audio, req.body?.durationMs, req.body?.replyToId,
+), 'Voice message sent'));
+// Photo message: { image: base64, replyToId? }
+chat.post('/messages/image', requirePasswordChanged, submitLimit, h(req => ChatService.sendImage(
+  req.chatUser!.ledgerId, 'USER', req.chatUser!.partyName, req.body?.image, req.body?.replyToId,
+), 'Photo sent'));
 chat.post('/messages/read', requirePasswordChanged, h(req => ChatService.markRead(req.chatUser!.ledgerId, 'USER', parseThread(req.body?.thread))));
 chat.get('/messages/unread', h(req => ChatService.unreadCount(req.chatUser!.ledgerId)));
+// The user's own notification settings (Profile → Notifications)
+chat.get('/notification-settings', h(req => getNotificationSettings(req.chatUser!.ledgerId)));
+chat.put('/notification-settings', submitLimit, h(req => saveNotificationSettings(
+  req.chatUser!.ledgerId, (req.body && typeof req.body === 'object') ? req.body : {},
+), 'Notification settings saved'));
 
 export const chatRoutes = chat;
 
@@ -130,6 +145,25 @@ admin.post('/users/:id/logout', h(req => ChatAdminService.logoutAll(idParam(req)
 admin.get('/users/:id/messages', h(req => ChatAdminService.messages(
   idParam(req), Number(req.query.beforeId) > 0 ? Number(req.query.beforeId) : undefined,
 )));
-admin.post('/users/:id/messages', h(req => ChatAdminService.sendMessage(idParam(req), req.user!, req.body?.body), 'Message sent'));
+admin.post('/users/:id/messages', h(req => ChatAdminService.sendMessage(idParam(req), req.user!, req.body?.body, req.body?.replyToId), 'Message sent'));
+
+admin.post('/users/:id/messages/voice', h(req => ChatAdminService.sendVoice(
+  idParam(req), req.user!, req.body?.audio, req.body?.durationMs, req.body?.replyToId,
+), 'Voice message sent'));
+admin.post('/users/:id/messages/image', h(req => ChatAdminService.sendImage(
+  idParam(req), req.user!, req.body?.image, req.body?.replyToId,
+), 'Photo sent'));
 
 export const chatAdminRoutes = admin;
+
+// ---- /chat-media (voice / photo files, opened by a signed link — see chat-media.ts) -----------------
+const media = Router();
+const mediaLimit = rateLimit('chat-media', 300, 60 * 1000);
+media.get('/voice/:id', mediaLimit, (req: Request, res: Response, next: NextFunction) => {
+  serveVoice(req, res).catch(next);
+});
+media.get('/image/:id', mediaLimit, (req: Request, res: Response, next: NextFunction) => {
+  serveImage(req, res).catch(next);
+});
+
+export const chatMediaRoutes = media;

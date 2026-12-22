@@ -11,7 +11,7 @@ import { useAuth } from '../store/auth';
 
 export type ChatEventMsg =
   | { type: 'entry'; batchId: number; status: string }
-  | { type: 'message'; messageId: number; sender: 'USER' | 'ADMIN' };
+  | { type: 'message'; messageId: number; sender: 'USER' | 'ADMIN'; thread?: 'admin' | 'result' };
 
 type Listener = (ev: ChatEventMsg) => void;
 const listeners = new Set<Listener>();

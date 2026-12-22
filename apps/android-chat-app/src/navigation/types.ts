@@ -15,4 +15,5 @@ export type RootStackParamList = {
   ForceChangePassword: undefined;
   Main: undefined;
   ChangePassword: undefined;
+  NotificationSettings: undefined;
 };

@@ -135,7 +135,7 @@ export class ChatAdminService {
     }
 
     publishChatEvent({ type: 'entry', ledgerId: claimed.ledger_id, batchId, status: 'ACCEPTED' });
-    void pushToLedger(claimed.ledger_id, 'Entry accepted', `Your entry of ₹${parseFloat(claimed.total_amount)} has been accepted.`, { batchId, status: 'ACCEPTED' });
+    void pushToLedger(claimed.ledger_id, 'Entry accepted', `Your entry of ₹${parseFloat(claimed.total_amount)} has been accepted.`, { batchId, status: 'ACCEPTED' }, 'entry');
     const [b] = await loadBatches(pgSql`b.id = ${batchId}`, 1);
     return b;
   }
@@ -156,7 +156,7 @@ export class ChatAdminService {
       throw new AppError(`This entry is already ${b.status.toLowerCase()}`, 409, 'ALREADY_DONE');
     }
     publishChatEvent({ type: 'entry', ledgerId: row.ledger_id, batchId, status: 'REJECTED' });
-    void pushToLedger(row.ledger_id, 'Entry rejected', `Your entry of ₹${parseFloat(row.total_amount)} was rejected: ${text}`, { batchId, status: 'REJECTED' });
+    void pushToLedger(row.ledger_id, 'Entry rejected', `Your entry of ₹${parseFloat(row.total_amount)} was rejected: ${text}`, { batchId, status: 'REJECTED' }, 'entry');
     const [b] = await loadBatches(pgSql`b.id = ${batchId}`, 1);
     return b;
   }
@@ -251,11 +251,29 @@ export class ChatAdminService {
     return list;
   }
 
-  static async sendMessage(ledgerId: number, user: UserSession, body: unknown) {
+  static async sendMessage(ledgerId: number, user: UserSession, body: unknown, replyToId?: unknown) {
     const [l] = await pgSql`SELECT id FROM ledgers WHERE id = ${ledgerId} AND deleted_at IS NULL`;
     if (!l) throw new NotFoundError('Ledger not found');
-    const msg = await ChatService.sendMessage(ledgerId, 'ADMIN', await actorName(user), body);
-    void pushToLedger(ledgerId, 'New message', msg.body.slice(0, 120), { messageId: msg.id });
+    const msg = await ChatService.sendMessage(ledgerId, 'ADMIN', await actorName(user), body, replyToId);
+    void pushToLedger(ledgerId, 'New message', msg.body.slice(0, 120), { messageId: msg.id }, 'message');
+    return msg;
+  }
+
+  // Voice message from the admin page (recorded in the browser)
+  static async sendVoice(ledgerId: number, user: UserSession, audio: unknown, durationMs: unknown, replyToId?: unknown) {
+    const [l] = await pgSql`SELECT id FROM ledgers WHERE id = ${ledgerId} AND deleted_at IS NULL`;
+    if (!l) throw new NotFoundError('Ledger not found');
+    const msg = await ChatService.sendVoice(ledgerId, 'ADMIN', await actorName(user), audio, durationMs, replyToId);
+    void pushToLedger(ledgerId, 'New message', msg.body, { messageId: msg.id }, 'message');
+    return msg;
+  }
+
+  // Photo from the admin page (picked from the computer, shrunk in the browser)
+  static async sendImage(ledgerId: number, user: UserSession, image: unknown, replyToId?: unknown) {
+    const [l] = await pgSql`SELECT id FROM ledgers WHERE id = ${ledgerId} AND deleted_at IS NULL`;
+    if (!l) throw new NotFoundError('Ledger not found');
+    const msg = await ChatService.sendImage(ledgerId, 'ADMIN', await actorName(user), image, replyToId);
+    void pushToLedger(ledgerId, 'New message', msg.body, { messageId: msg.id }, 'message');
     return msg;
   }
 }

@@ -23,7 +23,7 @@ import { voucherRoutes } from './modules/vouchers/voucher.routes.js';
 import { messageRoutes } from './modules/messages/message.routes.js';
 import { payrollRoutes } from './modules/payroll/payroll.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
-import { chatAuthRoutes, chatRoutes, chatAdminRoutes } from './modules/chat/chat.routes.js';
+import { chatAuthRoutes, chatRoutes, chatAdminRoutes, chatMediaRoutes } from './modules/chat/chat.routes.js';
 
 export function createApp() {
   const app = express();
@@ -71,6 +71,7 @@ export function createApp() {
   v1.use('/chat-auth', chatAuthRoutes);
   v1.use('/chat', chatRoutes);
   v1.use('/chat-admin', chatAdminRoutes);
+  v1.use('/chat-media', chatMediaRoutes);
 
   app.use(env.API_PREFIX, v1);
 

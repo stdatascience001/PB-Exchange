@@ -74,6 +74,21 @@ export interface ChatMessage {
   // set when the user edited / deleted its message (allowed until an admin has read it)
   editedAt?: string | null;
   deletedAt?: string | null;
+  // Reply: the message this one answers (short copy)
+  replyTo?: ChatReplyRef | null;
+  // Voice message: kind 'voice' and a signed link to play it (body is "🎤 Voice message")
+  kind?: 'text' | 'voice' | 'image';
+  voice?: { url: string; durationMs: number } | null;
+  // Photo message: kind 'image' and a signed link to the picture (body is "📷 Photo")
+  image?: { url: string; width: number | null; height: number | null } | null;
+}
+
+export interface ChatReplyRef {
+  id: number;
+  sender: 'USER' | 'ADMIN';
+  senderName: string;
+  body: string;
+  deleted: boolean;
 }
 
 // The app's two conversations: chat with the admins, and the declared results
@@ -85,4 +100,21 @@ export interface ChatThreadSummary {
   unread: number;
   last: { sender: 'USER' | 'ADMIN'; body: string; createdAt: string; readAt: string | null } | null;
   results: Array<{ shift: string; number: string }>;
+}
+
+// Profile → Notifications (saved on the server, so they follow the user to another phone)
+export interface NotificationSettings {
+  enabled: boolean;
+  mobilePush: boolean;
+  desktop: boolean;
+  messages: boolean;
+  entries: boolean;
+  results: boolean;
+  sound: boolean;
+  preview: boolean;
+  muteAdmin: boolean;
+  muteResult: boolean;
+  dndEnabled: boolean;
+  dndFrom: string; // HH:MM, India time
+  dndTo: string;
 }

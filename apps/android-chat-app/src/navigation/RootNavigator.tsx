@@ -15,8 +15,10 @@ import { ChatScreen } from '../screens/ChatScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MyEntriesScreen } from '../screens/MyEntriesScreen';
+import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { useAuth } from '../store/auth';
+import { showDesktopNotification, useNotificationSettings } from '../store/notifications';
 import { colors, isDark, themedStyles } from '../theme';
 import type { RootStackParamList, TabParamList } from './types';
 
@@ -59,9 +61,26 @@ function useUnread() {
   return { unread, refresh: load };
 }
 
+// Notification settings (Profile → Notifications), and on the web build the browser (desktop)
+// notification for what the live stream brings while the tab is in the background
+function useNotifications() {
+  const load = useNotificationSettings((s) => s.load);
+  useEffect(() => { void load(); }, [load]);
+  useChatEvent((ev) => {
+    if (Platform.OS !== 'web') return;
+    if (ev.type === 'message' && ev.sender === 'ADMIN') {
+      if (ev.thread === 'result') showDesktopNotification('result', 'Result declared', 'Open PB Chat to see the result');
+      else showDesktopNotification('message', 'New message', 'You have a new message from Admin');
+    } else if (ev.type === 'entry' && (ev.status === 'ACCEPTED' || ev.status === 'REJECTED')) {
+      showDesktopNotification('entry', ev.status === 'ACCEPTED' ? 'Entry accepted' : 'Entry rejected', 'Open PB Chat to see your entry');
+    }
+  });
+}
+
 function MainTabs() {
   useChatStream();
   useEffect(() => { void registerForPush(); }, []);
+  useNotifications();
   const { unread, refresh } = useUnread();
   const insets = useSafeAreaInsets();
 
@@ -117,6 +136,10 @@ const tabStyles = themedStyles(() => StyleSheet.create({
   iconWrapOn: { backgroundColor: 'rgba(255,255,255,0.14)' },
 }));
 
+function NotificationSettingsRoute({ navigation }: any) {
+  return <NotificationSettingsScreen onBack={() => navigation.goBack()} />;
+}
+
 function ChangePasswordRoute({ navigation }: any) {
   return <ChangePasswordScreen onDone={() => navigation.goBack()} onBack={() => navigation.goBack()} />;
 }
@@ -141,6 +164,7 @@ export function RootNavigator() {
           <>
             <Stack.Screen name="Main" component={MainTabs} />
             <Stack.Screen name="ChangePassword" component={ChangePasswordRoute} />
+            <Stack.Screen name="NotificationSettings" component={NotificationSettingsRoute} />
           </>
         )}
       </Stack.Navigator>
