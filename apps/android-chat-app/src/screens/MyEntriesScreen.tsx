@@ -11,7 +11,7 @@ import { Empty } from '../components/ui';
 import { ENTRIES_POLL_MS } from '../config';
 import type { TabParamList } from '../navigation/types';
 import { useChatEvent } from '../hooks/useChatEvents';
-import { colors, radius, shadow, space, STATUS_COLORS } from '../theme';
+import { colors, radius, shadow, space, STATUS_COLORS, themedStyles, dk } from '../theme';
 import { fmtAmount, fmtDate, fmtTime, todayYmd } from '../utils/format';
 
 // My Entries: everything sent, with its status (Pending → Accepted / Rejected with reason)
@@ -160,7 +160,7 @@ export function MyEntriesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
 
   // top card: title, pending/accepted, total
@@ -169,58 +169,58 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.navy, borderRadius: 28,
     paddingVertical: space.lg, paddingLeft: space.xl, paddingRight: space.md, ...shadow,
   },
-  heroTitle: { color: colors.white, fontSize: 22, fontWeight: '800', letterSpacing: 0.3 },
-  heroSub: { color: '#E0E7FF', fontSize: 12, fontWeight: '600', marginTop: 4 },
+  heroTitle: { color: colors.white, fontSize: 22, fontWeight: '600', letterSpacing: 0.3 },
+  heroSub: { color: '#E0E7FF', fontSize: 12, fontWeight: '500', marginTop: 4 },
   totalBox: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.lg, paddingVertical: space.sm, paddingHorizontal: space.md, alignItems: 'flex-end' },
-  totalBoxLabel: { color: '#C7D2FE', fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
-  totalBoxValue: { color: colors.white, fontSize: 18, fontWeight: '800', marginTop: 2, fontVariant: ['tabular-nums'] },
+  totalBoxLabel: { color: '#C7D2FE', fontSize: 10, fontWeight: '600', letterSpacing: 0.6 },
+  totalBoxValue: { color: colors.white, fontSize: 18, fontWeight: '600', marginTop: 2, fontVariant: ['tabular-nums'] },
 
   // Today / All
   tabs: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm },
-  tab: { paddingHorizontal: space.xl, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: '#D6DBE6' },
+  tab: { paddingHorizontal: space.xl, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: dk('#D6DBE6', '#2A3548') },
   tabOn: { backgroundColor: colors.navy, borderColor: colors.navy },
-  tabText: { fontWeight: '700', color: colors.text },
+  tabText: { fontWeight: '600', color: colors.text },
   tabTextOn: { color: colors.white },
   error: { color: colors.red, paddingHorizontal: space.lg, marginTop: space.sm },
 
   // entry card
   card: {
-    backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: '#D6DBE6',
+    backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: dk('#D6DBE6', '#2A3548'),
     padding: space.lg, marginBottom: space.md, ...shadow,
   },
   top: { flexDirection: 'row', alignItems: 'flex-start' },
-  shift: { fontWeight: '800', fontSize: 16, color: colors.text, textTransform: 'uppercase' },
+  shift: { fontWeight: '600', fontSize: 16, color: colors.text, textTransform: 'uppercase' },
   metaRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 5, marginTop: 4 },
-  meta: { flex: 1, color: colors.text, fontSize: 12, fontWeight: '600' },
+  meta: { flex: 1, color: colors.text, fontSize: 12, fontWeight: '500' },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
-  statusText: { fontWeight: '800', fontSize: 11, letterSpacing: 0.3 },
+  statusText: { fontWeight: '600', fontSize: 11, letterSpacing: 0.3 },
 
   nums: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
   num: {
-    minWidth: 46, backgroundColor: '#EEF2FA', borderWidth: 1, borderColor: '#D6DBE6', borderRadius: 10,
+    minWidth: 46, backgroundColor: dk('#EEF2FA', '#1A2333'), borderWidth: 1, borderColor: dk('#D6DBE6', '#2A3548'), borderRadius: 10,
     paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center',
   },
-  numText: { fontWeight: '800', fontSize: 15, color: colors.navy },
+  numText: { fontWeight: '600', fontSize: 15, color: colors.accent },
   numAmt: { fontSize: 11, color: colors.textMuted, marginTop: 2, fontVariant: ['tabular-nums'] },
   note: { color: colors.textMuted, marginTop: space.sm, fontStyle: 'italic', fontSize: 12 },
 
   divider: { height: 1, backgroundColor: colors.divider, marginVertical: space.md },
   bottom: { flexDirection: 'row', alignItems: 'center' },
   totalLabel: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '500' },
-  totalInline: { fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  totalValue: { color: colors.text, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  totalInline: { fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  totalValue: { color: colors.text, fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   viewBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.navy },
-  viewText: { color: colors.white, fontWeight: '800' },
-  editBtn: { paddingHorizontal: space.lg, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.navy },
-  editText: { color: colors.navy, fontWeight: '800' },
+  viewText: { color: colors.white, fontWeight: '600' },
+  editBtn: { paddingHorizontal: space.lg, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.accent },
+  editText: { color: colors.accent, fontWeight: '600' },
   cancelBtn: { paddingHorizontal: space.md, paddingVertical: 6 },
-  cancel: { color: colors.red, fontWeight: '700' },
+  cancel: { color: colors.red, fontWeight: '600' },
 
   infoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
-  ok: { color: '#065F46', fontSize: 12, fontWeight: '700' },
+  ok: { color: dk('#065F46', '#6EE7B7'), fontSize: 12, fontWeight: '600' },
   edited: { color: colors.text, fontSize: 12, fontWeight: '500' },
   reasonBox: { backgroundColor: colors.redSoft, borderRadius: radius.sm, padding: space.sm, marginTop: space.sm },
-  reason: { color: '#991B1B', fontSize: 12, fontWeight: '600' },
-});
+  reason: { color: dk('#991B1B', '#FCA5A5'), fontSize: 12, fontWeight: '500' },
+}));

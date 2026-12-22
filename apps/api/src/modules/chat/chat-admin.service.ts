@@ -245,7 +245,8 @@ export class ChatAdminService {
   static async messages(ledgerId: number, beforeId?: number) {
     const [l] = await pgSql`SELECT id FROM ledgers WHERE id = ${ledgerId}`;
     if (!l) throw new NotFoundError('Ledger not found');
-    const list = await ChatService.messages(ledgerId, beforeId, 100);
+    // ADMIN view: an edited message also has its first text, a deleted one keeps its text
+    const list = await ChatService.messages(ledgerId, beforeId, 100, undefined, 'ADMIN');
     await ChatService.markRead(ledgerId, 'ADMIN');
     return list;
   }

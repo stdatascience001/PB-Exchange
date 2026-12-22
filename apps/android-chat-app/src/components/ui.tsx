@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, font, radius, shadow, space, STATUS_COLORS } from '../theme';
+import { colors, font, radius, shadow, space, STATUS_COLORS, themedStyles } from '../theme';
 
 // onBack (optional): a back arrow on the left of the title
 export function Header({ title, subtitle, right, onBack }: { title: string; subtitle?: string; right?: React.ReactNode; onBack?: () => void }) {
@@ -64,19 +64,19 @@ export function Empty({ text }: { text: string }) {
   return <Text style={styles.empty}>{text}</Text>;
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   headerWrap: { backgroundColor: colors.navy },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
   headerSub: { color: '#C7D2FE', fontSize: 12, marginTop: 2 },
   headerBack: { marginRight: space.md, padding: 2 },
   card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: space.lg, ...shadow },
   btn: { height: 48, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
-  btnText: { color: colors.white, fontWeight: '700', fontSize: 15, letterSpacing: 0.5, textTransform: 'uppercase' },
+  btnText: { color: colors.white, fontWeight: '600', fontSize: 15, letterSpacing: 0.5, textTransform: 'uppercase' },
   input: {
     height: 48, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: space.md,
     backgroundColor: colors.surface, fontSize: 16, color: colors.text,
   },
   pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, alignSelf: 'flex-start' },
-  pillText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
+  pillText: { fontSize: 11, fontWeight: '600', letterSpacing: 0.3 },
   empty: { textAlign: 'center', color: colors.textFaint, marginTop: 40, fontSize: 14 },
-});
+}));

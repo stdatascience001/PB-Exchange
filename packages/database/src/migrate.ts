@@ -615,6 +615,20 @@ export async function runMigrations() {
     CREATE INDEX IF NOT EXISTS chat_entry_batches_ledger_idx ON chat_entry_batches(ledger_id, created_at);
   ALTER TABLE chat_entry_batches ADD COLUMN IF NOT EXISTS edit_count INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE chat_entry_batches ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;
+
+  -- Result message sent after a declare: one row per user, shift, date and result number, so the
+  -- same result is never sent to a user twice (a corrected result after UnDeclare is a new row)
+  CREATE TABLE IF NOT EXISTS chat_result_notices (
+    id SERIAL PRIMARY KEY,
+    ledger_id INTEGER NOT NULL,
+    shift_id INTEGER NOT NULL,
+    cycle_date VARCHAR(10) NOT NULL,
+    winning_number VARCHAR(4) NOT NULL,
+    amount NUMERIC(14, 2) NOT NULL DEFAULT 0,
+    message_id INTEGER,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE (ledger_id, shift_id, cycle_date, winning_number)
+  );
     CREATE TABLE IF NOT EXISTS chat_entries (
       id SERIAL PRIMARY KEY,
       batch_id INTEGER NOT NULL REFERENCES chat_entry_batches(id) ON DELETE CASCADE,
@@ -633,6 +647,10 @@ export async function runMigrations() {
       read_at TIMESTAMP
     );
     CREATE INDEX IF NOT EXISTS chat_messages_ledger_idx ON chat_messages(ledger_id, created_at);
+    -- user's edit / delete of its own message before an admin reads it (soft delete, first text kept)
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP;
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS original_body TEXT;
   `;
 
   await sql.unsafe(ddl);

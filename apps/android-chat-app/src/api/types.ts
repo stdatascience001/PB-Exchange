@@ -71,4 +71,18 @@ export interface ChatMessage {
   body: string;
   createdAt: string;
   readAt: string | null;
+  // set when the user edited / deleted its message (allowed until an admin has read it)
+  editedAt?: string | null;
+  deletedAt?: string | null;
+}
+
+// The app's two conversations: chat with the admins, and the declared results
+export type ChatThread = 'admin' | 'result';
+
+export interface ChatThreadSummary {
+  thread: ChatThread;
+  name: string;
+  unread: number;
+  last: { sender: 'USER' | 'ADMIN'; body: string; createdAt: string; readAt: string | null } | null;
+  results: Array<{ shift: string; number: string }>;
 }

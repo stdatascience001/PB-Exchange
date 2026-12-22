@@ -3,7 +3,7 @@ import React, { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ChatBatch } from '../api/types';
-import { colors, space } from '../theme';
+import { colors, space, themedStyles, dk } from '../theme';
 import { fmtAmount, fmtDate } from '../utils/format';
 
 // Jantri view of one entry (opened from My Entries → View): numbers 1-100 in rows of 5
@@ -104,31 +104,31 @@ export function JantriView({ batch, onClose }: { batch: ChatBatch | null; onClos
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.navy },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
-  title: { color: colors.white, fontSize: 17, fontWeight: '800', textTransform: 'uppercase' },
-  sub: { color: '#C7D2FE', fontSize: 12, fontWeight: '600', marginTop: 2 },
+  title: { color: colors.white, fontSize: 17, fontWeight: '600', textTransform: 'uppercase' },
+  sub: { color: '#C7D2FE', fontSize: 12, fontWeight: '500', marginTop: 2 },
   totalBox: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, paddingVertical: 6, paddingHorizontal: space.md, alignItems: 'flex-end' },
-  totalLabel: { color: '#C7D2FE', fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
-  totalValue: { color: colors.white, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  totalLabel: { color: '#C7D2FE', fontSize: 10, fontWeight: '600', letterSpacing: 0.6 },
+  totalValue: { color: colors.white, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
 
   body: { backgroundColor: colors.canvas, padding: space.sm, paddingBottom: space.xxl, flexGrow: 1 },
-  grid: { borderWidth: 1, borderColor: '#CBD2DE', backgroundColor: colors.surface },
+  grid: { borderWidth: 1, borderColor: dk('#CBD2DE', '#2E3A50'), backgroundColor: colors.surface },
   row: { flexDirection: 'row' },
   cell: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderWidth: 0.5, borderColor: '#CBD2DE', paddingHorizontal: 4, paddingVertical: 7,
+    borderWidth: 0.5, borderColor: dk('#CBD2DE', '#2E3A50'), paddingHorizontal: 4, paddingVertical: 7,
   },
-  cellNum: { fontSize: 10, color: colors.textMuted, fontWeight: '600' },
-  cellAmt: { fontSize: 13, color: colors.coral, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  cellNum: { fontSize: 10, color: colors.textMuted, fontWeight: '500' },
+  cellAmt: { fontSize: 13, color: colors.coral, fontWeight: '600', fontVariant: ['tabular-nums'] },
   cellEmpty: { color: colors.textFaint, fontWeight: '400' },
 
-  section: { marginTop: space.md, marginBottom: 4, fontSize: 12, fontWeight: '800', color: colors.textMuted, letterSpacing: 0.5 },
+  section: { marginTop: space.md, marginBottom: 4, fontSize: 12, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.5 },
   sumRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.sm, paddingHorizontal: 4 },
-  sumLabel: { color: colors.text, fontSize: 13, fontWeight: '600' },
-  sumValue: { color: colors.text, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  sumLabel: { color: colors.text, fontSize: 13, fontWeight: '500' },
+  sumValue: { color: colors.text, fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
   grandRow: { backgroundColor: colors.navy, borderRadius: 10, paddingHorizontal: space.md, marginTop: space.sm },
-  grandLabel: { color: colors.white, fontSize: 14, fontWeight: '800' },
-  grandValue: { color: colors.white, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
-});
+  grandLabel: { color: colors.white, fontSize: 14, fontWeight: '600' },
+  grandValue: { color: colors.white, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
+}));

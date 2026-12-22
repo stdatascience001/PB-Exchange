@@ -75,6 +75,26 @@ export const CHAT_DDL = `
     read_at TIMESTAMP
   );
   CREATE INDEX IF NOT EXISTS chat_messages_ledger_idx ON chat_messages(ledger_id, created_at);
+  -- The user may edit / delete its own message until an admin has read it. Nothing is removed:
+  -- deleted_at marks it deleted (the app shows "This message was deleted", the admin still sees
+  -- the text), original_body keeps the text from before the first edit.
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP;
+  ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS original_body TEXT;
+
+  -- Result message sent after a declare: one row per user, shift, date and result number, so the
+  -- same result is never sent to a user twice (a corrected result after UnDeclare is a new row)
+  CREATE TABLE IF NOT EXISTS chat_result_notices (
+    id SERIAL PRIMARY KEY,
+    ledger_id INTEGER NOT NULL,
+    shift_id INTEGER NOT NULL,
+    cycle_date VARCHAR(10) NOT NULL,
+    winning_number VARCHAR(4) NOT NULL,
+    amount NUMERIC(14, 2) NOT NULL DEFAULT 0,
+    message_id INTEGER,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE (ledger_id, shift_id, cycle_date, winning_number)
+  );
 `;
 
 let ready: Promise<void> | null = null;
@@ -83,10 +103,12 @@ export function ensureChatTables(): Promise<void> {
     // Already there (the usual case): nothing to run, so no "already exists" notices
     ready = pgSql<Array<{ n: number }>>`
       SELECT (CASE WHEN to_regclass('public.chat_messages') IS NOT NULL THEN 1 ELSE 0 END
+            + CASE WHEN to_regclass('public.chat_result_notices') IS NOT NULL THEN 1 ELSE 0 END
             + (SELECT COUNT(*)::int FROM information_schema.columns
                WHERE (table_name = 'ledgers' AND column_name IN ('chat_password_hash', 'chat_enabled', 'chat_must_change_password'))
-                  OR (table_name = 'chat_entry_batches' AND column_name = 'edit_count'))) AS n`
-      .then(([r]) => (r?.n === 5 ? undefined : pgSql.unsafe(CHAT_DDL).then(() => undefined)))
+                  OR (table_name = 'chat_entry_batches' AND column_name = 'edit_count')
+                  OR (table_name = 'chat_messages' AND column_name IN ('edited_at', 'deleted_at', 'original_body')))) AS n`
+      .then(([r]) => (r?.n === 9 ? undefined : pgSql.unsafe(CHAT_DDL).then(() => undefined)))
       .catch((err) => {
         ready = null;
         throw err;

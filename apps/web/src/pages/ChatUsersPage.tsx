@@ -23,7 +23,12 @@ interface ChatUserRow {
   pending: number;
   lastMessageAt: string | null;
 }
-interface ChatMessage { id: number; sender: 'USER' | 'ADMIN'; senderName: string; body: string; createdAt: string; readAt: string | null }
+// editedAt / deletedAt: the user changed its message before an admin read it; originalBody = its
+// text before the first edit (a deleted message keeps its text in body)
+interface ChatMessage {
+  id: number; sender: 'USER' | 'ADMIN'; senderName: string; body: string; createdAt: string; readAt: string | null;
+  editedAt?: string | null; deletedAt?: string | null; originalBody?: string;
+}
 
 const fmtTime = (iso: string | null) => {
   if (!iso) return '-';
@@ -218,8 +223,20 @@ export const ChatUsersPage: React.FC = () => {
               {messages.length === 0 && <div className="text-center text-slate-400 py-8">No messages yet.</div>}
               {messages.map(m => (
                 <div key={m.id} className={`flex ${m.sender === 'ADMIN' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[80%] rounded-lg px-2.5 py-1.5 shadow-xs ${m.sender === 'ADMIN' ? 'bg-[#1d4ed8] text-white' : 'bg-white border border-slate-200'}`}>
-                    <div className="whitespace-pre-wrap break-words">{m.body}</div>
+                  <div className={`max-w-[80%] rounded-lg px-2.5 py-1.5 shadow-xs ${m.sender === 'ADMIN' ? 'bg-[#1d4ed8] text-white' : m.deletedAt ? 'bg-red-50 border border-red-200' : m.editedAt ? 'bg-amber-50 border border-amber-200' : 'bg-white border border-slate-200'}`}>
+                    {/* the user's edit / delete: a status badge, and the text it had */}
+                    {m.deletedAt && (
+                      <div className="mb-0.5"><span className="inline-block rounded px-1.5 py-px text-[9px] font-bold bg-red-600 text-white">DELETED BY USER · {fmtTime(m.deletedAt)}</span></div>
+                    )}
+                    {m.editedAt && !m.deletedAt && (
+                      <div className="mb-0.5"><span className="inline-block rounded px-1.5 py-px text-[9px] font-bold bg-amber-500 text-white">EDITED · {fmtTime(m.editedAt)}</span></div>
+                    )}
+                    <div className={`whitespace-pre-wrap break-words ${m.deletedAt ? 'line-through text-red-700/80' : ''}`}>{m.body}</div>
+                    {m.originalBody != null && m.originalBody !== m.body && (
+                      <div className="mt-1 pt-1 border-t border-dashed border-amber-300 text-[10px] text-slate-500">
+                        <span className="font-semibold">Original:</span> <span className="whitespace-pre-wrap break-words">{m.originalBody}</span>
+                      </div>
+                    )}
                     <div className={`text-[9px] mt-0.5 ${m.sender === 'ADMIN' ? 'text-blue-100' : 'text-slate-400'}`}>
                       {m.sender === 'ADMIN' ? m.senderName + ' · ' : ''}{fmtTime(m.createdAt)}
                     </div>

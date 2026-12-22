@@ -5,7 +5,8 @@ export type TabParamList = {
   // editBatch: a PENDING entry opened from My Entries → Edit (its numbers are loaded to change)
   AddNumber: { shiftId?: number; editBatch?: ChatBatch } | undefined;
   MyEntries: undefined;
-  Chat: undefined;
+  // threadOpen: a conversation is open (the tab bar is hidden then)
+  Chat: { threadOpen?: boolean } | undefined;
   Profile: undefined;
 };
 

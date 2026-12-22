@@ -6,7 +6,7 @@ import { authenticate, requireRoles } from '../../middleware/auth.middleware.js'
 import { redisSubscriber } from '../../config/redisPubSub.js';
 import { ChatAuthService } from './chat-auth.service.js';
 import { authenticateChatUser, authenticateChatStream, requirePasswordChanged, forgetChatSession } from './chat-auth.middleware.js';
-import { ChatService } from './chat.service.js';
+import { ChatService, parseThread } from './chat.service.js';
 import { ChatAdminService } from './chat-admin.service.js';
 import { CHAT_EVENTS_CHANNEL } from './chat.events.js';
 
@@ -95,11 +95,21 @@ chat.put('/entries/:id', requirePasswordChanged, submitLimit, h(req => ChatServi
 chat.post('/entries/:id/cancel', requirePasswordChanged, h(req => ChatService.cancelEntry(req.chatUser!, idParam(req)), 'Entry cancelled'));
 chat.get('/messages', requirePasswordChanged, h(req => ChatService.messages(
   req.chatUser!.ledgerId, Number(req.query.beforeId) > 0 ? Number(req.query.beforeId) : undefined,
+  50, parseThread(req.query.thread),
 )));
+// Chat list: Admin chat + Result chat, each with last message and unread count
+chat.get('/threads', requirePasswordChanged, h(req => ChatService.threads(req.chatUser!.ledgerId)));
 chat.post('/messages', requirePasswordChanged, submitLimit, h(req => ChatService.sendMessage(
   req.chatUser!.ledgerId, 'USER', req.chatUser!.partyName, req.body?.body,
 ), 'Message sent'));
-chat.post('/messages/read', requirePasswordChanged, h(req => ChatService.markRead(req.chatUser!.ledgerId, 'USER')));
+// The user's own message: edit / delete, only until an admin has read it (not entry messages)
+chat.put('/messages/:id', requirePasswordChanged, submitLimit, h(req => ChatService.editMessage(
+  req.chatUser!.ledgerId, idParam(req), req.body?.body,
+), 'Message updated'));
+chat.delete('/messages/:id', requirePasswordChanged, submitLimit, h(req => ChatService.deleteMessage(
+  req.chatUser!.ledgerId, idParam(req),
+), 'Message deleted'));
+chat.post('/messages/read', requirePasswordChanged, h(req => ChatService.markRead(req.chatUser!.ledgerId, 'USER', parseThread(req.body?.thread))));
 chat.get('/messages/unread', h(req => ChatService.unreadCount(req.chatUser!.ledgerId)));
 
 export const chatRoutes = chat;

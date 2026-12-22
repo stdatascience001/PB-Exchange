@@ -142,6 +142,16 @@ export function entrySummaryMessage(
   return `${head}\n${body}${tail.join('\n')}`;
 }
 
+// The app's two conversations (one chat_messages table): declared-result messages are the
+// ADMIN ones named "Result" (chat-notify.ts); everything else is the chat with the admins.
+export type ChatThread = 'admin' | 'result';
+export const parseThread = (v: unknown): ChatThread | undefined => (v === 'admin' || v === 'result' ? v : undefined);
+function threadCond(thread?: ChatThread) {
+  if (thread === 'result') return pgSql`AND sender = 'ADMIN' AND sender_name = 'Result'`;
+  if (thread === 'admin') return pgSql`AND NOT (sender = 'ADMIN' AND sender_name = 'Result')`;
+  return pgSql``;
+}
+
 export type BatchDto = {
   id: number;
   batchUid: string;
@@ -213,6 +223,44 @@ export async function loadBatches(where: any, limit = 200): Promise<BatchDto[]> 
     editedAt: r.edited_at ? new Date(r.edited_at).toISOString() : null,
     entries: byBatch.get(r.id) || [],
   }));
+}
+
+// ---- chat messages: edit / delete ---------------------------------------------------------
+export const DELETED_TEXT = 'This message was deleted';
+// New-entry summaries (submitEntries) are the record of an entry: changed only through
+// My Entries → Edit / Cancel, never as a chat message
+const ENTRY_MESSAGE_PREFIX = 'New Entry · ';
+
+function toMessage(r: any, viewer: 'USER' | 'ADMIN') {
+  const deleted = !!r.deleted_at;
+  return {
+    id: r.id,
+    sender: r.sender as 'USER' | 'ADMIN',
+    senderName: r.sender_name,
+    // the app never gets a deleted message's text; the admin does
+    body: deleted && viewer === 'USER' ? '' : r.body,
+    createdAt: new Date(r.created_at).toISOString(),
+    readAt: r.read_at ? new Date(r.read_at).toISOString() : null,
+    editedAt: r.edited_at ? new Date(r.edited_at).toISOString() : null,
+    deletedAt: deleted ? new Date(r.deleted_at).toISOString() : null,
+    // ADMIN only: the text before the first edit
+    ...(viewer === 'ADMIN' && r.original_body != null ? { originalBody: r.original_body as string } : {}),
+  };
+}
+
+// The user's own plain message, not deleted and not yet read by an admin — else a clear refusal
+async function ownEditableMessage(ledgerId: number, messageId: number) {
+  if (!Number.isInteger(messageId) || messageId <= 0) throw new NotFoundError('Message not found');
+  const [m] = await pgSql<any[]>`
+    SELECT id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body
+    FROM chat_messages WHERE id = ${messageId} AND ledger_id = ${ledgerId}`;
+  if (!m || m.sender !== 'USER') throw new NotFoundError('Message not found');
+  if (m.deleted_at) throw new AppError('This message is already deleted', 409, 'MESSAGE_DELETED');
+  if (m.read_at) throw new AppError('The admin has already read this message, so it can no longer be changed', 409, 'MESSAGE_READ');
+  if (String(m.body).startsWith(ENTRY_MESSAGE_PREFIX)) {
+    throw new AppError('An entry message cannot be changed here. Please use My Entries → Edit / Cancel.', 400, 'ENTRY_MESSAGE');
+  }
+  return m;
 }
 
 export class ChatService {
@@ -378,20 +426,51 @@ export class ChatService {
 
   // ---- chat with the admins ---------------------------------------------------------------
 
-  static async messages(ledgerId: number, beforeId?: number, limit = 50) {
+  // thread (app only): "admin" = the chat with the admins, "result" = the declared-result messages
+  // (chat-notify.ts, sent as ADMIN "Result"). Left out = every message, as before.
+  // viewer: 'USER' (the app) never gets a deleted message's text or the text before an edit;
+  // 'ADMIN' (CRM Chat Users) gets both, so it can see what was changed / deleted.
+  static async messages(ledgerId: number, beforeId?: number, limit = 50, thread?: ChatThread, viewer: 'USER' | 'ADMIN' = 'USER') {
     await ensureChatTables();
     const rows = await pgSql<any[]>`
-      SELECT id, sender, sender_name, body, created_at, read_at FROM chat_messages
-      WHERE ledger_id = ${ledgerId} ${beforeId ? pgSql`AND id < ${beforeId}` : pgSql``}
+      SELECT id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body FROM chat_messages
+      WHERE ledger_id = ${ledgerId} ${beforeId ? pgSql`AND id < ${beforeId}` : pgSql``} ${threadCond(thread)}
       ORDER BY id DESC LIMIT ${Math.min(Math.max(limit, 1), 200)}`;
-    return rows.reverse().map(r => ({
-      id: r.id,
-      sender: r.sender as 'USER' | 'ADMIN',
-      senderName: r.sender_name,
-      body: r.body,
-      createdAt: new Date(r.created_at).toISOString(),
-      readAt: r.read_at ? new Date(r.read_at).toISOString() : null,
-    }));
+    return rows.reverse().map(r => toMessage(r, viewer));
+  }
+
+  // ---- the user's edit / delete of its own message (only until an admin has read it) ----------
+
+  static async editMessage(ledgerId: number, messageId: number, body: unknown) {
+    await ensureChatTables();
+    const text = typeof body === 'string' ? body.trim() : '';
+    if (!text) throw new AppError('Message is empty', 400);
+    if (text.length > 2000) throw new AppError('Message is too long (2000 characters at most)', 400);
+    const current = await ownEditableMessage(ledgerId, messageId);
+    if (current.body === text) return toMessage(current, 'USER');
+    // one atomic update: refused if the admin read it in the meantime
+    const [row] = await pgSql<any[]>`
+      UPDATE chat_messages
+      SET body = ${text}, edited_at = NOW(), original_body = COALESCE(original_body, body)
+      WHERE id = ${messageId} AND ledger_id = ${ledgerId} AND sender = 'USER'
+        AND read_at IS NULL AND deleted_at IS NULL
+      RETURNING id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body`;
+    if (!row) throw new AppError('The admin has already read this message, so it can no longer be edited', 409, 'MESSAGE_READ');
+    publishChatEvent({ type: 'message', ledgerId, messageId, sender: 'USER' });
+    return toMessage(row, 'USER');
+  }
+
+  static async deleteMessage(ledgerId: number, messageId: number) {
+    await ensureChatTables();
+    await ownEditableMessage(ledgerId, messageId);
+    const [row] = await pgSql<any[]>`
+      UPDATE chat_messages SET deleted_at = NOW()
+      WHERE id = ${messageId} AND ledger_id = ${ledgerId} AND sender = 'USER'
+        AND read_at IS NULL AND deleted_at IS NULL
+      RETURNING id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body`;
+    if (!row) throw new AppError('The admin has already read this message, so it can no longer be deleted', 409, 'MESSAGE_READ');
+    publishChatEvent({ type: 'message', ledgerId, messageId, sender: 'USER' });
+    return toMessage(row, 'USER');
   }
 
   static async sendMessage(ledgerId: number, sender: 'USER' | 'ADMIN', senderName: string, body: unknown) {
@@ -411,14 +490,57 @@ export class ChatService {
       body: row.body,
       createdAt: new Date(row.created_at).toISOString(),
       readAt: null,
+      editedAt: null,
+      deletedAt: null,
     };
   }
 
-  // Marks the other side's messages as read
-  static async markRead(ledgerId: number, reader: 'USER' | 'ADMIN') {
+  // Marks the other side's messages as read (thread: only that conversation's, app only)
+  static async markRead(ledgerId: number, reader: 'USER' | 'ADMIN', thread?: ChatThread) {
     const other = reader === 'USER' ? 'ADMIN' : 'USER';
-    await pgSql`UPDATE chat_messages SET read_at = NOW() WHERE ledger_id = ${ledgerId} AND sender = ${other} AND read_at IS NULL`;
+    await pgSql`UPDATE chat_messages SET read_at = NOW() WHERE ledger_id = ${ledgerId} AND sender = ${other} AND read_at IS NULL ${threadCond(thread)}`;
     return { success: true };
+  }
+
+  // The app's chat list: the Admin chat and the Result chat, each with its last message and
+  // unread count; Result also lists the latest results ("PUNJAB DAY: 45") for its preview line.
+  static async threads(ledgerId: number) {
+    await ensureChatTables();
+    const out = await Promise.all((['admin', 'result'] as const).map(async (thread) => {
+      const [last] = await pgSql<any[]>`
+        SELECT sender, sender_name, body, created_at, read_at, deleted_at FROM chat_messages
+        WHERE ledger_id = ${ledgerId} ${threadCond(thread)} ORDER BY id DESC LIMIT 1`;
+      const [u] = await pgSql<Array<{ n: number }>>`
+        SELECT COUNT(*)::int AS n FROM chat_messages
+        WHERE ledger_id = ${ledgerId} AND sender = 'ADMIN' AND read_at IS NULL ${threadCond(thread)}`;
+      const [admin] = thread === 'admin' ? await pgSql<any[]>`
+        SELECT sender_name FROM chat_messages
+        WHERE ledger_id = ${ledgerId} AND sender = 'ADMIN' ${threadCond(thread)} ORDER BY id DESC LIMIT 1` : [];
+      let results: Array<{ shift: string; number: string }> = [];
+      if (thread === 'result') {
+        const recent = await pgSql<Array<{ body: string }>>`
+          SELECT body FROM chat_messages WHERE ledger_id = ${ledgerId} ${threadCond(thread)} ORDER BY id DESC LIMIT 6`;
+        results = recent.map(r => {
+          const lines = r.body.split('\n');
+          const shift = (lines[0] || '').replace(/\s*Result$/, '');
+          const num = lines.find(l => l.startsWith('Result:'))?.slice(7).trim() || '';
+          return { shift, number: num };
+        }).filter(r => r.shift && r.number);
+      }
+      return {
+        thread,
+        name: thread === 'admin' ? (admin?.sender_name || 'Admin') : 'Result',
+        unread: u?.n || 0,
+        last: last ? {
+          sender: last.sender as 'USER' | 'ADMIN',
+          body: last.deleted_at ? DELETED_TEXT : (last.body as string),
+          createdAt: new Date(last.created_at).toISOString(),
+          readAt: last.read_at ? new Date(last.read_at).toISOString() : null,
+        } : null,
+        results,
+      };
+    }));
+    return out;
   }
 
   static async unreadCount(ledgerId: number) {

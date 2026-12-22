@@ -3,7 +3,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } f
 import { apiRequest, errorMessage } from '../api/client';
 import { Button, Card, Field, Header } from '../components/ui';
 import { useAuth } from '../store/auth';
-import { colors, font, space } from '../theme';
+import { colors, font, space, themedStyles, dk } from '../theme';
 
 // Change Password. Forced on first login while the ledger still has the default password.
 // onBack: shown as a back arrow when opened from Profile (not on the forced first-login change)
@@ -63,7 +63,7 @@ export function ChangePasswordScreen({ onDone, onBack }: { onDone?: () => void; 
   );
 }
 
-const styles = StyleSheet.create({
-  notice: { backgroundColor: colors.amberSoft, color: '#92400E', padding: space.md, borderRadius: 8, marginBottom: space.md },
+const styles = themedStyles(() => StyleSheet.create({
+  notice: { backgroundColor: colors.amberSoft, color: dk('#92400E', '#FCD34D'), padding: space.md, borderRadius: 8, marginBottom: space.md },
   error: { color: colors.red, backgroundColor: colors.redSoft, padding: space.sm, borderRadius: 6, marginBottom: space.md },
-});
+}));

@@ -5,6 +5,7 @@ import { publishDashboardUpdate } from '../dashboard/dashboard.events.js';
 import { publishShiftsUpdate } from '../shifts/shift.events.js';
 import { ShiftService } from '../shifts/shift.service.js';
 import { DeclarationSnapshotService } from './declaration-snapshot.service.js';
+import { notifyResultDeclared } from '../chat/chat-notify.js';
 import { UserSession } from '@pb/types';
 import crypto from 'crypto';
 
@@ -213,6 +214,10 @@ export class DeclarationService {
     publishDashboardUpdate(shift.id);
     publishShiftsUpdate();
     ShiftService.invalidateListCache();
+
+    // Chat app users who played in this shift get the result in their chat (in the background;
+    // never fails the declare)
+    void notifyResultDeclared(shift.id, shift.name, targetDate, paddedWinning, isLiveCycle);
 
     return result;
   }

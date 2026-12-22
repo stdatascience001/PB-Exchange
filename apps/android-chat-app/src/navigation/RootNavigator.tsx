@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, NavigationState } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
@@ -17,16 +17,20 @@ import { LoginScreen } from '../screens/LoginScreen';
 import { MyEntriesScreen } from '../screens/MyEntriesScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { useAuth } from '../store/auth';
-import { colors } from '../theme';
+import { colors, isDark, themedStyles } from '../theme';
 import type { RootStackParamList, TabParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<TabParamList>();
 
-const theme = {
-  ...DefaultTheme,
-  colors: { ...DefaultTheme.colors, background: colors.canvas, primary: colors.navy, card: colors.navy, text: colors.text },
+// Built when the navigator mounts (App remounts it after a Light / Dark switch)
+const makeNavTheme = () => {
+  const base = isDark() ? DarkTheme : DefaultTheme;
+  return { ...base, colors: { ...base.colors, background: colors.canvas, primary: colors.navy, card: colors.navy, text: colors.text } };
 };
+
+// The open screen / tab, kept across that remount so a Light / Dark switch stays on Profile
+let savedNavState: NavigationState | undefined;
 
 const ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
   Home: 'home',
@@ -67,7 +71,10 @@ function MainTabs() {
         headerShown: false,
         // Floating pill-shaped bar: set in from the screen edges, fully rounded, with a shadow.
         // Not position:absolute, so no screen's bottom (Send button, chat box) goes under it.
-        tabBarStyle: [tabStyles.bar, { marginBottom: Math.max(insets.bottom, 10) }],
+        // Hidden while a chat conversation is open (Chat tab, threadOpen), so the message box sits at the bottom.
+        tabBarStyle: route.name === 'Chat' && (route.params as { threadOpen?: boolean } | undefined)?.threadOpen
+          ? { display: 'none' }
+          : [tabStyles.bar, { marginBottom: Math.max(insets.bottom, 10) }],
         tabBarItemStyle: tabStyles.item,
         tabBarLabelStyle: tabStyles.label,
         tabBarActiveTintColor: colors.white,
@@ -94,7 +101,7 @@ function MainTabs() {
   );
 }
 
-const tabStyles = StyleSheet.create({
+const tabStyles = themedStyles(() => StyleSheet.create({
   bar: {
     position: 'relative', marginHorizontal: 12, height: 68, paddingTop: 6, paddingBottom: 8,
     backgroundColor: colors.navy, borderRadius: 34, borderTopWidth: 0,
@@ -105,10 +112,10 @@ const tabStyles = StyleSheet.create({
     }),
   },
   item: { borderRadius: 26 },
-  label: { fontSize: 10, fontWeight: '700', textAlign: 'center' },
+  label: { fontSize: 10, fontWeight: '600', textAlign: 'center' },
   iconWrap: { width: 34, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   iconWrapOn: { backgroundColor: 'rgba(255,255,255,0.14)' },
-});
+}));
 
 function ChangePasswordRoute({ navigation }: any) {
   return <ChangePasswordScreen onDone={() => navigation.goBack()} onBack={() => navigation.goBack()} />;
@@ -116,9 +123,14 @@ function ChangePasswordRoute({ navigation }: any) {
 
 export function RootNavigator() {
   const user = useAuth((s) => s.user);
+  const [navTheme] = useState(makeNavTheme);
 
   return (
-    <NavigationContainer theme={theme}>
+    <NavigationContainer
+      theme={navTheme}
+      initialState={user ? savedNavState : undefined}
+      onStateChange={(st) => { savedNavState = st; }}
+    >
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!user ? (
           <Stack.Screen name="Login" component={LoginScreen} />

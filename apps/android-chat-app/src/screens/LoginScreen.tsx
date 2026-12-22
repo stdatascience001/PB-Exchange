@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '../api/client';
 import { Button, Card, Field } from '../components/ui';
 import { useAuth } from '../store/auth';
-import { colors, font, space } from '../theme';
+import { colors, font, space, themedStyles } from '../theme';
 
 // Login with the ledger's User Name + password (the same the admin sets on Ledgers → Update)
 export function LoginScreen() {
@@ -56,12 +56,12 @@ export function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.navy },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: space.xl },
   brand: { alignItems: 'center', marginBottom: space.xxl },
-  logo: { color: colors.white, fontSize: 34, fontWeight: '800', letterSpacing: 1 },
+  logo: { color: colors.white, fontSize: 34, fontWeight: '600', letterSpacing: 1 },
   tag: { color: '#C7D2FE', marginTop: 6 },
   error: { color: colors.red, backgroundColor: colors.redSoft, padding: space.sm, borderRadius: 6, marginBottom: space.md },
   help: { color: '#C7D2FE', textAlign: 'center', marginTop: space.lg, fontSize: 12 },
-});
+}));
