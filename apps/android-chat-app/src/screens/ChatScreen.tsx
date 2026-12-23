@@ -15,7 +15,7 @@ import { Empty } from '../components/ui';
 import { fmtDuration, stopActiveVoice, VOICE_MAX_MS, VoicePlayer, VoiceRecorder } from '../components/VoiceMessage';
 import { ImageBubble, ImageViewer, pickImage, type PickedImage } from '../components/ImageMessage';
 import { MESSAGES_POLL_MS } from '../config';
-import { useChatEvent } from '../hooks/useChatEvents';
+import { emitChatEvent, startPoll, useChatEvent } from '../hooks/useChatEvents';
 import type { TabParamList } from '../navigation/types';
 import { useAuth } from '../store/auth';
 import { colors, shadow, space, themedStyles, dk } from '../theme';
@@ -78,10 +78,10 @@ function ChatList({ onOpen }: { onOpen: (t: ChatThread) => void }) {
     }
   }, []);
 
+  // every 15 s, or 60 s while the live stream is connected (it brings new messages right away)
   useFocusEffect(useCallback(() => {
     void load();
-    const t = setInterval(load, MESSAGES_POLL_MS);
-    return () => clearInterval(t);
+    return startPoll(load, MESSAGES_POLL_MS);
   }, [load]));
 
   useChatEvent((ev) => { if (ev.type === 'message') void load(); });
@@ -288,10 +288,15 @@ function ThreadView({ thread, onBack }: { thread: ChatThread; onBack: () => void
   const load = useCallback(async () => {
     try {
       const res = await apiRequest<ChatMessage[]>(`/chat/messages?thread=${thread}`);
-      setMessages(res.data || []);
+      const list = res.data || [];
+      setMessages(list);
       setError(null);
-      // only this conversation's messages are marked as seen
-      void apiRequest('/chat/messages/read', { method: 'POST', body: { thread } }).catch(() => undefined);
+      // only this conversation's messages are marked as seen — and only when one is still unread
+      if (list.some((m) => m.sender === 'ADMIN' && !m.readAt)) {
+        void apiRequest('/chat/messages/read', { method: 'POST', body: { thread } })
+          .then(() => emitChatEvent({ type: 'read' }))
+          .catch(() => undefined);
+      }
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -299,11 +304,21 @@ function ThreadView({ thread, onBack }: { thread: ChatThread; onBack: () => void
 
   useFocusEffect(useCallback(() => {
     void load();
-    const t = setInterval(load, MESSAGES_POLL_MS);
-    return () => clearInterval(t);
+    return startPoll(load, MESSAGES_POLL_MS);
   }, [load]));
 
   useChatEvent((ev) => { if (ev.type === 'message' && ev.sender === 'ADMIN') void load(); });
+
+  // "typing…" on the admin's Chat Users page: a small signal at most every 3 s while typing
+  const lastTyping = useRef(0);
+  const onDraftChange = (text: string) => {
+    setDraft(text);
+    if (isResult || editingMsg || !text.trim()) return;
+    const now = Date.now();
+    if (now - lastTyping.current < 3000) return;
+    lastTyping.current = now;
+    void apiRequest('/chat/typing', { method: 'POST' }).catch(() => undefined);
+  };
 
   // a new message of the user's own (sent from this screen) always brings the list down to it
   const lastMineId = useRef<number | null>(null);
@@ -766,7 +781,7 @@ function ThreadView({ thread, onBack }: { thread: ChatThread; onBack: () => void
         ) : (
         <View style={styles.inputBar}>
           <View style={styles.inputPill}>
-            <TextInput ref={inputRef} value={draft} onChangeText={setDraft} placeholder={replyingTo ? 'Reply' : 'Message'} multiline maxLength={2000}
+            <TextInput ref={inputRef} value={draft} onChangeText={onDraftChange} placeholder={replyingTo ? 'Reply' : 'Message'} multiline maxLength={2000}
               style={styles.input} placeholderTextColor={colors.textFaint} />
             {!editingMsg && (
               <Pressable onPress={askPhoto} disabled={imageBusy || sending} hitSlop={8} style={styles.attach}

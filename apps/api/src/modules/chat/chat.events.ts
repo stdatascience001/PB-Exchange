@@ -10,7 +10,9 @@ export const CHAT_EVENTS_CHANNEL = 'chat:events';
 export type ChatEvent =
   | { type: 'entry'; ledgerId: number; batchId: number; status: string }
   // thread: 'result' for a result message (the app's desktop notification tells them apart)
-  | { type: 'message'; ledgerId: number; messageId: number; sender: 'USER' | 'ADMIN'; thread?: 'admin' | 'result' };
+  | { type: 'message'; ledgerId: number; messageId: number; sender: 'USER' | 'ADMIN'; thread?: 'admin' | 'result' }
+  // the user is typing in the Admin chat (shown as "typing…" on the CRM's Chat Users page)
+  | { type: 'typing'; ledgerId: number; sender: 'USER' | 'ADMIN' };
 
 export function publishChatEvent(event: ChatEvent) {
   redisPublisher.publish(CHAT_EVENTS_CHANNEL, JSON.stringify({ ...event, at: Date.now() })).catch((err) => {

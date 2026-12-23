@@ -12,3 +12,6 @@ export const IS_WEB = Platform.OS === 'web';
 export const SHIFTS_POLL_MS = 30000;
 export const ENTRIES_POLL_MS = 20000;
 export const MESSAGES_POLL_MS = 15000;
+// While the live stream is connected, messages come through it right away: the timers above only
+// run as a slow safety net
+export const LIVE_POLL_MS = 60000;

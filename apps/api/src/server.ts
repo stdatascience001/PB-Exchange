@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { ensureReportIndexes } from './common/report-indexes.js';
 import { initDbTimezone } from '@pb/database';
 import { startLedgerAutoLock } from './modules/ledgers/ledger-auto-lock.js';
+import { attachChatAdminWs } from './modules/chat/chat-admin-ws.js';
 
 const app = createApp();
 
@@ -24,6 +25,8 @@ void initDbTimezone().then((dbTimeZone) => {
     // Daily 5:00 AM party auto lock (14 days without an entry)
     startLedgerAutoLock();
   });
+  // Chat Users page live updates (WebSocket on the same port, /api/v1/chat-admin/ws)
+  attachChatAdminWs(server);
 });
 
 process.on('SIGTERM', () => {

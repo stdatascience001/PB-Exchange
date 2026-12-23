@@ -8,9 +8,10 @@ import { ChatAuthService } from './chat-auth.service.js';
 import { authenticateChatUser, authenticateChatStream, requirePasswordChanged, forgetChatSession } from './chat-auth.middleware.js';
 import { ChatService, parseThread } from './chat.service.js';
 import { ChatAdminService } from './chat-admin.service.js';
-import { CHAT_EVENTS_CHANNEL } from './chat.events.js';
+import { CHAT_EVENTS_CHANNEL, publishChatEvent } from './chat.events.js';
 import { getNotificationSettings, saveNotificationSettings } from './chat-notification-settings.js';
 import { serveVoice, serveImage } from './chat-media.js';
+import { issueWsTicket } from './chat-admin-ws.js';
 
 // Chat app (apps/android-chat-app) API — three routers:
 //   /chat-auth   the ledger's login (public + its own token)
@@ -76,13 +77,16 @@ chat.get('/stream', authenticateChatStream, (req: Request, res: Response) => {
     if (channel !== CHAT_EVENTS_CHANNEL) return;
     try {
       const ev = JSON.parse(raw);
+      // the user's own "typing" signal isn't sent back to its app
+      if (ev.type === 'typing' && ev.sender === 'USER') return;
       if (ev.ledgerId === ledgerId) res.write(`event: chat\ndata: ${JSON.stringify(ev)}\n\n`);
     } catch { /* ignore */ }
   };
   redisSubscriber.on('message', onMessage);
   redisSubscriber.subscribe(CHAT_EVENTS_CHANNEL).catch((err) => console.warn('[Chat SSE] subscribe warning:', err.message));
-  // keeps proxies from closing a quiet stream
-  const ping = setInterval(() => res.write(`: ping\n\n`), 25000);
+  // keeps proxies from closing a quiet stream, and tells the app the stream is still alive
+  // (a named event, not a comment: the app reopens a stream that stays silent for 70 s)
+  const ping = setInterval(() => res.write(`event: ping\ndata: {}\n\n`), 25000);
   req.on('close', () => {
     clearInterval(ping);
     redisSubscriber.off('message', onMessage);
@@ -119,6 +123,11 @@ chat.post('/messages/voice', requirePasswordChanged, submitLimit, h(req => ChatS
 chat.post('/messages/image', requirePasswordChanged, submitLimit, h(req => ChatService.sendImage(
   req.chatUser!.ledgerId, 'USER', req.chatUser!.partyName, req.body?.image, req.body?.replyToId,
 ), 'Photo sent'));
+// "typing…": the app sends this at most every few seconds while the user types (no database work)
+chat.post('/typing', requirePasswordChanged, rateLimit('chat-typing', 40, 60 * 1000), h(async req => {
+  publishChatEvent({ type: 'typing', ledgerId: req.chatUser!.ledgerId, sender: 'USER' });
+  return { ok: true };
+}));
 chat.post('/messages/read', requirePasswordChanged, h(req => ChatService.markRead(req.chatUser!.ledgerId, 'USER', parseThread(req.body?.thread))));
 chat.get('/messages/unread', h(req => ChatService.unreadCount(req.chatUser!.ledgerId)));
 // The user's own notification settings (Profile → Notifications)
@@ -135,6 +144,8 @@ const ADMIN_ROLES = ['DEVELOPER', 'SUPER ADMIN', 'ADMIN'] as const;
 
 admin.use(authenticate, requireRoles(...ADMIN_ROLES));
 admin.get('/summary', h(() => ChatAdminService.pendingCount()));
+// Live updates (WebSocket, chat-admin-ws.ts): a one-time ticket to open /chat-admin/ws with
+admin.post('/ws-ticket', rateLimit('chat-admin-ws', 30, 60 * 1000), h(req => issueWsTicket(req.user!)));
 admin.get('/entries', h(req => ChatAdminService.listEntries(req.query as Record<string, unknown>)));
 admin.post('/entries/:id/accept', h(req => ChatAdminService.accept(idParam(req), req.user!), 'Entry accepted — slip created'));
 admin.post('/entries/:id/reject', h(req => ChatAdminService.reject(idParam(req), req.user!, req.body?.reason), 'Entry rejected'));

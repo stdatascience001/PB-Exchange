@@ -5,8 +5,9 @@ import { publishChatEvent, pushToLedger } from './chat.events.js';
 // Result declared → a chat message ONLY to the chat-app users who played in that shift, e.g.
 //   PUNJAB DAY Result
 //   Date: 21-12-2026
-//   Your Amount: ₹2,002
 //   Result: 03
+// (The user's played amount is not shown in the message; it is still kept in
+// chat_result_notices.amount for tracking.)
 // "Played" = the user's own slips the declare itself counted: the shift's non-voided slips, and
 // for a past date only that day's (same rule as DeclarationService.declareResult). Users with no
 // slip in the shift get nothing. chat_result_notices (unique per user + shift + date + result)
@@ -18,7 +19,6 @@ export async function notifyResultDeclared(
   try {
     await ensureChatTables();
     const date = cycleDate.split('-').reverse().join('-');
-    const fmt = (n: number) => Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
     const sent: Array<{ id: number; ledger_id: number }> = await pgSql.begin(async (tx) => {
       // Chat users with a slip in this shift (and date), with their total, claimed in one go:
@@ -40,7 +40,7 @@ export async function notifyResultDeclared(
         ledger_id: c.ledger_id,
         sender: 'ADMIN',
         sender_name: 'Result',
-        body: `${shiftName} Result\nDate: ${date}\nYour Amount: ₹${fmt(parseFloat(c.amount))}\nResult: ${winningNumber}`,
+        body: `${shiftName} Result\nDate: ${date}\nResult: ${winningNumber}`,
       }));
       const inserted = await tx<Array<{ id: number; ledger_id: number }>>`
         INSERT INTO chat_messages ${tx(msgs)}

@@ -10,7 +10,7 @@ import { JantriView } from '../components/JantriView';
 import { Empty } from '../components/ui';
 import { ENTRIES_POLL_MS } from '../config';
 import type { TabParamList } from '../navigation/types';
-import { useChatEvent } from '../hooks/useChatEvents';
+import { startPoll, useChatEvent } from '../hooks/useChatEvents';
 import { colors, radius, shadow, space, STATUS_COLORS, themedStyles, dk } from '../theme';
 import { fmtAmount, fmtDate, fmtTime, todayYmd } from '../utils/format';
 
@@ -35,8 +35,8 @@ export function MyEntriesScreen() {
 
   useFocusEffect(useCallback(() => {
     void load();
-    const t = setInterval(load, ENTRIES_POLL_MS);
-    return () => clearInterval(t);
+    // every 20 s, or once a minute while the live stream brings entry updates
+    return startPoll(load, ENTRIES_POLL_MS);
   }, [load]));
 
   useChatEvent((ev) => { if (ev.type === 'entry') void load(); });

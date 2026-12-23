@@ -232,6 +232,11 @@ export const DELETED_TEXT = 'This message was deleted';
 // My Entries → Edit / Cancel, never as a chat message
 const ENTRY_MESSAGE_PREFIX = 'New Entry · ';
 
+// Result messages sent before the amount was taken out ("Your Amount: ₹2,143"): the app gets
+// them without that line (the stored text is not changed)
+const hideResultAmount = (r: any, body: string) =>
+  (isResultRow(r) ? body.split('\n').filter(l => !l.startsWith('Your Amount:')).join('\n') : body);
+
 function toMessage(r: any, viewer: 'USER' | 'ADMIN') {
   const deleted = !!r.deleted_at;
   return {
@@ -239,7 +244,7 @@ function toMessage(r: any, viewer: 'USER' | 'ADMIN') {
     sender: r.sender as 'USER' | 'ADMIN',
     senderName: r.sender_name,
     // the app never gets a deleted message's text; the admin does
-    body: deleted && viewer === 'USER' ? '' : r.body,
+    body: deleted && viewer === 'USER' ? '' : viewer === 'USER' ? hideResultAmount(r, r.body) : r.body,
     createdAt: new Date(r.created_at).toISOString(),
     readAt: r.read_at ? new Date(r.read_at).toISOString() : null,
     editedAt: r.edited_at ? new Date(r.edited_at).toISOString() : null,
@@ -636,7 +641,7 @@ export class ChatService {
         unread: u?.n || 0,
         last: last ? {
           sender: last.sender as 'USER' | 'ADMIN',
-          body: last.deleted_at ? DELETED_TEXT : (last.body as string),
+          body: last.deleted_at ? DELETED_TEXT : hideResultAmount(last, last.body as string),
           createdAt: new Date(last.created_at).toISOString(),
           readAt: last.read_at ? new Date(last.read_at).toISOString() : null,
         } : null,

@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DarkTheme, DefaultTheme, NavigationContainer, NavigationState } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiRequest } from '../api/client';
 import { MESSAGES_POLL_MS } from '../config';
-import { useChatEvent, useChatStream } from '../hooks/useChatEvents';
+import { startPoll, useChatEvent, useChatStream } from '../hooks/useChatEvents';
 import { registerForPush } from '../push';
 import { AddNumberScreen } from '../screens/AddNumberScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
@@ -45,19 +45,26 @@ const ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
 // Unread admin messages, for the Chat tab badge
 function useUnread() {
   const [unread, setUnread] = useState(0);
+  const lastLoad = useRef(0);
   const load = useCallback(async () => {
+    lastLoad.current = Date.now();
     try {
       const res = await apiRequest<{ unread: number }>('/chat/messages/unread');
       setUnread(res.data?.unread || 0);
     } catch { /* next time */ }
   }, []);
+  // every 15 s, or 60 s while the live stream is connected (it brings new messages right away)
   useEffect(() => {
     void load();
-    const t = setInterval(load, MESSAGES_POLL_MS);
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void load(); });
-    return () => { clearInterval(t); sub.remove(); };
+    const stop = startPoll(load, MESSAGES_POLL_MS);
+    // back in the foreground: refresh, unless it was just refreshed (web: a quick window switch)
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active' && Date.now() - lastLoad.current > 15_000) void load();
+    });
+    return () => { stop(); sub.remove(); };
   }, [load]);
-  useChatEvent((ev) => { if (ev.type === 'message') void load(); });
+  // only an admin's message (or the user reading a conversation) changes the count
+  useChatEvent((ev) => { if ((ev.type === 'message' && ev.sender === 'ADMIN') || ev.type === 'read') void load(); });
   return { unread, refresh: load };
 }
 

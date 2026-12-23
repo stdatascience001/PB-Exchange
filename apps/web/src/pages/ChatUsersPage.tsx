@@ -124,16 +124,96 @@ export const ChatUsersPage: React.FC = () => {
     }
   }, []);
 
-  // Open chat and the list refresh every 10 s (new messages / online status)
+  // Live updates (WebSocket /chat-admin/ws): a user's message / entry shows right away. While it is
+  // connected the 10 s refresh below slows to 60 s (kept as a backup, and for online status).
+  const [live, setLive] = useState(false);
+  const liveHandler = useRef<(ev: { type: string; ledgerId: number; sender?: string }) => void>(() => undefined);
+  // "typing…": users typing right now (ledgerId → shown until), from the live connection
+  const [typing, setTyping] = useState<Record<number, number>>({});
+  const typingTimers = useRef(new Map<number, number>());
+  const setUserTyping = (ledgerId: number, on: boolean) => {
+    window.clearTimeout(typingTimers.current.get(ledgerId));
+    typingTimers.current.delete(ledgerId);
+    setTyping(t => {
+      if (!on && !(ledgerId in t)) return t;
+      const next = { ...t };
+      if (on) next[ledgerId] = Date.now() + 5000; else delete next[ledgerId];
+      return next;
+    });
+    // the app repeats the signal every ~3 s while typing: no signal for 5 s = stopped
+    if (on) typingTimers.current.set(ledgerId, window.setTimeout(() => setUserTyping(ledgerId, false), 5000));
+  };
+  useEffect(() => () => { typingTimers.current.forEach(t => window.clearTimeout(t)); }, []);
+  useEffect(() => {
+    let ws: WebSocket | null = null;
+    let closed = false;
+    let tries = 0;
+    let retry: number | undefined;
+    const again = () => {
+      if (closed) return;
+      tries += 1;
+      retry = window.setTimeout(connect, Math.min(30000, 2000 * tries));
+    };
+    const connect = async () => {
+      if (closed || typeof WebSocket === 'undefined') return;
+      try {
+        const res = await apiRequest<{ ticket: string }>('/chat-admin/ws-ticket', { method: 'POST' });
+        if (closed || !res.data?.ticket) { again(); return; }
+        const u = new URL(BASE_URL, window.location.href);
+        u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+        u.pathname = `${u.pathname.replace(/\/+$/, '')}/chat-admin/ws`;
+        u.search = `?ticket=${encodeURIComponent(res.data.ticket)}`;
+        ws = new WebSocket(u.toString());
+        ws.onopen = () => { tries = 0; setLive(true); };
+        ws.onmessage = (e) => {
+          try {
+            const ev = JSON.parse(String(e.data));
+            if (ev?.type === 'typing' && ev.sender === 'USER' && Number.isInteger(ev.ledgerId)) setUserTyping(ev.ledgerId, true);
+            else if (ev?.type === 'message' || ev?.type === 'entry') liveHandler.current(ev);
+          } catch { /* ignore */ }
+        };
+        ws.onclose = () => { ws = null; setLive(false); again(); };
+      } catch {
+        again();
+      }
+    };
+    void connect();
+    return () => {
+      closed = true;
+      window.clearTimeout(retry);
+      if (ws) { ws.onclose = null; ws.close(); }
+    };
+  }, []);
+
+  // several events close together (e.g. 5 quick messages) → one refresh
+  const liveTimer = useRef<number | undefined>(undefined);
+  const liveLedgers = useRef(new Set<number>());
+  liveHandler.current = (ev) => {
+    // the user's message arrived: no longer "typing"
+    if (ev.type === 'message' && ev.sender === 'USER') setUserTyping(ev.ledgerId, false);
+    liveLedgers.current.add(ev.ledgerId);
+    window.clearTimeout(liveTimer.current);
+    liveTimer.current = window.setTimeout(() => {
+      const ids = liveLedgers.current;
+      liveLedgers.current = new Set();
+      load(true);
+      if (open && ids.has(open.ledgerId)) loadMessages(open.ledgerId);
+    }, 300);
+  };
+  useEffect(() => () => window.clearTimeout(liveTimer.current), []);
+
+  // Open chat and the list refresh every 10 s (new messages / online status); 60 s while live
   useEffect(() => {
     const t = window.setInterval(() => {
       load(true);
       if (open) loadMessages(open.ledgerId);
-    }, 10000);
+    }, live ? 60000 : 10000);
     return () => window.clearInterval(t);
-  }, [load, loadMessages, open]);
+  }, [load, loadMessages, open, live]);
 
-  useEffect(() => { listEndRef.current?.scrollIntoView({ block: 'end' }); }, [messages]);
+  // also when "typing…" shows at the bottom of the open chat
+  const openTyping = !!(open && typing[open.ledgerId]);
+  useEffect(() => { listEndRef.current?.scrollIntoView({ block: 'end' }); }, [messages, openTyping]);
 
   const openChat = (u: ChatUserRow) => {
     setOpen(u);
@@ -322,6 +402,7 @@ export const ChatUsersPage: React.FC = () => {
                     <td className={`${td} font-bold text-slate-900 whitespace-nowrap`}>
                       {u.partyName}
                       {u.isLocked && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px]">LOCKED</span>}
+                      {typing[u.ledgerId] && <span className="ml-1.5 text-[10px] font-normal italic text-emerald-600">typing…</span>}
                     </td>
                     <td className={`${td} font-mono`}>{u.userName}</td>
                     <td className={`${td} text-center whitespace-nowrap`}>
@@ -360,6 +441,11 @@ export const ChatUsersPage: React.FC = () => {
           <div className="bg-white rounded-md shadow-sm border border-slate-300 w-full lg:w-[380px] flex flex-col max-h-[75vh]">
             <div className="bg-[#152847] text-white px-3 py-2 rounded-t-md flex items-center">
               <div className="font-bold">{open.partyName} <span className="font-mono font-normal text-[10px] opacity-80">({open.userName})</span></div>
+              <span title={live ? 'New messages show right away' : 'Refreshing every 10 seconds'}
+                className={`ml-2 text-[9px] font-bold ${live ? 'text-emerald-300' : 'text-slate-300'}`}>
+                {live ? '● LIVE' : '○ 10s'}
+              </span>
+              {typing[open.ledgerId] && <span className="ml-2 text-[10px] italic text-emerald-300">typing…</span>}
               <button type="button" onClick={() => setOpen(null)} className="ml-auto text-lg leading-none px-1">×</button>
             </div>
             <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5 bg-[#f4f6f9] min-h-[240px]">
@@ -419,6 +505,18 @@ export const ChatUsersPage: React.FC = () => {
                   )}
                 </div>
               ))}
+              {typing[open.ledgerId] && (
+                <div className="flex justify-start">
+                  <div className="rounded-lg px-2.5 py-1.5 bg-white border border-slate-200 text-slate-500 italic shadow-xs flex items-center gap-1">
+                    <span className="inline-flex gap-0.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:150ms]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:300ms]" />
+                    </span>
+                    <span className="text-[10px]">{open.partyName} is typing…</span>
+                  </div>
+                </div>
+              )}
               <div ref={listEndRef} />
             </div>
             {replyingTo && (

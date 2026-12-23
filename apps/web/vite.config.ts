@@ -9,6 +9,8 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:4000',
         changeOrigin: true,
+        // Chat Users page live updates (/api/v1/chat-admin/ws)
+        ws: true,
       },
     },
   },
