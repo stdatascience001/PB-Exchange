@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { UserSession, ShiftDto } from '@pb/types';
-import { ChevronDown, LogOut, User, Lock, X, Eye, EyeOff, Highlighter } from 'lucide-react';
+import { ChevronDown, LogOut, User, Lock, X, Eye, EyeOff, Highlighter, Menu } from 'lucide-react';
 import { DeclareHighlightModal } from './DeclareHighlightModal.js';
 import { apiRequest } from '../api/client.js';
 import {
@@ -30,6 +30,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  // Phone / tablet (below lg): the menus open as a list under the header (☰ button)
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
   const navRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<any>(null);
 
@@ -156,11 +159,17 @@ export const Navbar: React.FC<NavbarProps> = ({
         if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
         setOpenDropdown(null);
         setShowUserMenu(false);
+        setMobileOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // a page was opened: the phone menu closes
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [currentPage]);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -347,22 +356,34 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header ref={navRef} className="bg-[#1b2b48] text-white select-none sticky top-0 z-50 shadow-md">
       {/* Top Header Row */}
-      <div className="flex items-center justify-between px-5 py-2.5 border-b border-[#253759]">
-        {/* Brand Logo */}
-        <div
-          onClick={() => onNavigate('dashboard')}
-          className="cursor-pointer font-extrabold text-2xl tracking-tight text-white flex items-center gap-2"
-        >
-          <span>Punjab King</span>
+      <div className="flex items-center justify-between gap-2 px-3 sm:px-5 py-2 sm:py-2.5 border-b border-[#253759]">
+        <div className="flex items-center gap-2 min-w-0">
+          {/* Phone / tablet: opens the menus (the menu row below is shown from lg up) */}
+          <button
+            type="button"
+            onClick={() => { setMobileOpen(o => !o); setShowUserMenu(false); }}
+            className="lg:hidden p-1.5 -ml-1 rounded hover:bg-white/10"
+            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+          {/* Brand Logo */}
+          <div
+            onClick={() => onNavigate('dashboard')}
+            className="cursor-pointer font-extrabold text-lg sm:text-2xl tracking-tight text-white flex items-center gap-2 truncate"
+          >
+            <span className="truncate">Punjab King</span>
+          </div>
         </div>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
           {/* Fullscreen [ ] Button */}
           <button
             onClick={toggleFullscreen}
             title="Toggle Fullscreen"
-            className="px-2.5 py-0.5 bg-[#e77c56] hover:bg-[#d86d47] text-white font-mono font-bold text-xs rounded transition-colors shadow-sm"
+            className="hidden sm:inline-block px-2.5 py-0.5 bg-[#e77c56] hover:bg-[#d86d47] text-white font-mono font-bold text-xs rounded transition-colors shadow-sm"
           >
             [ ]
           </button>
@@ -370,7 +391,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* "Last Day X%" badge — MANAGER only, see roleAccess.ts for the source metric */}
           {showLastDayBadge && lastDayPercent !== null && (
             <span
-              className="px-4 py-1 text-white text-xs font-bold rounded-full shadow-sm tracking-wide"
+              className="px-2.5 sm:px-4 py-1 text-white text-[10px] sm:text-xs font-bold rounded-full shadow-sm tracking-wide whitespace-nowrap"
               style={{
                 backgroundImage: 'repeating-linear-gradient(45deg, #2563eb, #2563eb 8px, #1d4ed8 8px, #1d4ed8 16px)',
               }}
@@ -380,17 +401,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           {/* Role Badge: SUPER ADMIN */}
-          <span className="px-3.5 py-1 bg-[#e77c56] text-white text-xs font-bold rounded-full uppercase tracking-wide shadow-sm">
+          <span className="hidden sm:inline px-3.5 py-1 bg-[#e77c56] text-white text-xs font-bold rounded-full uppercase tracking-wide shadow-sm">
             {user?.roleName ? user.roleName.replace('_', ' ') : 'SUPER ADMIN'}
           </span>
 
           {/* Username & Avatar with Notification Red Dot */}
           <div className="relative">
             <button
-              onClick={() => setShowUserMenu(!showUserMenu)}
+              onClick={() => { setShowUserMenu(!showUserMenu); setMobileOpen(false); }}
               className="flex items-center gap-2.5 focus:outline-none"
             >
-              <span className="font-semibold text-xs tracking-wider text-slate-100 uppercase">
+              <span className="hidden md:inline font-semibold text-xs tracking-wider text-slate-100 uppercase">
                 {user?.username ? user.username.toUpperCase() : 'KARAN999'}
               </span>
 
@@ -414,6 +435,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                   <div className="text-[11px] text-slate-400 font-medium tracking-wide mt-0.5">
                     {user?.username ? user.username.toUpperCase() : 'KARAN999'}
+                  </div>
+                  {/* the role badge is hidden in the header on phones */}
+                  <div className="sm:hidden mt-1.5 inline-block px-2.5 py-0.5 bg-[#e77c56] text-white text-[10px] font-bold rounded-full uppercase tracking-wide">
+                    {user?.roleName ? user.roleName.replace('_', ' ') : 'SUPER ADMIN'}
                   </div>
                 </div>
 
@@ -468,7 +493,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Second Row: Horizontal Navigation Menu */}
-      <nav className="flex items-center px-4 py-1 bg-[#1a2844] overflow-visible text-xs font-medium relative z-40">
+      <nav className="hidden lg:flex flex-wrap items-center px-4 py-1 bg-[#1a2844] overflow-visible text-xs font-medium relative z-40">
         {visibleMenus.map((menu) => {
           if (!menu.items) {
             const isActive = currentPage === menu.id;
@@ -542,6 +567,61 @@ export const Navbar: React.FC<NavbarProps> = ({
           );
         })}
       </nav>
+
+      {/* Phone / tablet menu: the same menus and items as the row above, as a list (tap a menu to
+          open its items). Below lg only. */}
+      {mobileOpen && (
+        <nav className="lg:hidden bg-[#1a2844] border-t border-[#253759] max-h-[calc(100dvh-3.5rem)] overflow-y-auto text-sm font-medium shadow-xl">
+          {visibleMenus.map((menu) => {
+            if (!menu.items) {
+              const isActive = currentPage === menu.id;
+              return (
+                <button
+                  key={menu.id}
+                  onClick={() => { setMobileOpen(false); menu.onClick?.(); }}
+                  className={`w-full text-left px-4 py-3 border-b border-white/5 font-semibold ${isActive ? 'text-white bg-red-500/15 border-l-4 border-l-red-500' : 'text-slate-200 hover:bg-white/5'}`}
+                >
+                  {menu.label}
+                </button>
+              );
+            }
+            const expanded = mobileExpanded === menu.id;
+            const isParentActive = menu.items.some((sub) => sub.page === currentPage);
+            return (
+              <div key={menu.id} className="border-b border-white/5">
+                <button
+                  onClick={() => setMobileExpanded(expanded ? null : menu.id)}
+                  aria-expanded={expanded}
+                  className={`w-full flex items-center justify-between px-4 py-3 font-semibold ${isParentActive ? 'text-white border-l-4 border-l-red-500 bg-red-500/10' : 'text-slate-200 hover:bg-white/5'}`}
+                >
+                  <span>{menu.label}</span>
+                  <ChevronDown className={`h-4 w-4 opacity-80 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`} />
+                </button>
+                {expanded && (
+                  <div className="bg-white divide-y divide-slate-100">
+                    {menu.items.map((sub, idx) => {
+                      const isItemActive = currentPage === sub.page;
+                      return (
+                        <button
+                          key={idx}
+                          onClick={() => {
+                            onNavigate(sub.page);
+                            setOpenDropdown(null);
+                            setMobileOpen(false);
+                          }}
+                          className={`w-full text-left pl-8 pr-4 py-2.5 text-[13px] ${isItemActive ? 'bg-[#ef4444] text-white font-bold' : 'text-slate-700 hover:bg-[#ef4444] hover:text-white'}`}
+                        >
+                          {sub.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+      )}
 
       <DeclareHighlightModal open={showHighlightModal} onClose={() => setShowHighlightModal(false)} />
 
