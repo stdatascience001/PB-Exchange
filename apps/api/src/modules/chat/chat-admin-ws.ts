@@ -112,6 +112,7 @@ export function attachChatAdminWs(server: Server) {
     let ev: any;
     try { ev = JSON.parse(raw); } catch { return; }
     if (ev?.thread === 'result' || !Number.isInteger(ev?.ledgerId)) return;
+    if (ev.type === 'typing' && ev.sender !== 'USER') return;
     const out = JSON.stringify({
       type: ev.type === 'entry' ? 'entry' : ev.type === 'typing' ? 'typing' : 'message',
       ledgerId: ev.ledgerId,

@@ -84,7 +84,7 @@ function ChatList({ onOpen }: { onOpen: (t: ChatThread) => void }) {
     return startPoll(load, MESSAGES_POLL_MS);
   }, [load]));
 
-  useChatEvent((ev) => { if (ev.type === 'message') void load(); });
+  useChatEvent((ev) => { if (ev.type === 'message' || ev.type === 'cleared') void load(); });
 
   const admin = threads.find((t) => t.thread === 'admin');
   const result = threads.find((t) => t.thread === 'result');
@@ -307,7 +307,23 @@ function ThreadView({ thread, onBack }: { thread: ChatThread; onBack: () => void
     return startPoll(load, MESSAGES_POLL_MS);
   }, [load]));
 
-  useChatEvent((ev) => { if (ev.type === 'message' && ev.sender === 'ADMIN') void load(); });
+  useChatEvent((ev) => { if ((ev.type === 'message' && ev.sender === 'ADMIN') || ev.type === 'cleared') void load(); });
+
+  // "typing…" while an admin types (Admin chat only); gone after 5 s or when its message arrives
+  const [adminTyping, setAdminTyping] = useState(false);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useChatEvent((ev) => {
+    if (isResult) return;
+    if (ev.type === 'typing' && ev.sender === 'ADMIN') {
+      setAdminTyping(true);
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      typingTimer.current = setTimeout(() => setAdminTyping(false), 5000);
+    } else if (ev.type === 'message' && ev.sender === 'ADMIN' && !ev.change) {
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      setAdminTyping(false);
+    }
+  });
+  useEffect(() => () => { if (typingTimer.current) clearTimeout(typingTimer.current); }, []);
 
   // "typing…" on the admin's Chat Users page: a small signal at most every 3 s while typing
   const lastTyping = useRef(0);
@@ -610,7 +626,7 @@ function ThreadView({ thread, onBack }: { thread: ChatThread; onBack: () => void
             <Text style={styles.headName} numberOfLines={1}>{adminName}</Text>
             <View style={styles.headSubRow}>
               <View style={styles.headDot} />
-              <Text style={styles.headSub}>{isResult ? 'Shift Result' : 'Admin'}</Text>
+              <Text style={styles.headSub}>{isResult ? 'Shift Result' : adminTyping ? 'typing…' : 'Admin'}</Text>
             </View>
           </View>
         </View>
@@ -628,6 +644,11 @@ function ThreadView({ thread, onBack }: { thread: ChatThread; onBack: () => void
         initialNumToRender={Math.max(rows.length, 10)}
         maxToRenderPerBatch={60}
         windowSize={41}
+        ListFooterComponent={adminTyping ? (
+          <View style={[styles.row, styles.rowTheirs]}>
+            <View style={[styles.bubble, styles.theirs]}><Text style={styles.typingText}>{adminName} is typing…</Text></View>
+          </View>
+        ) : null}
         onLayout={() => { if (stickToEnd.current) toEnd(); }}
         onContentSizeChange={() => { if (stickToEnd.current) toEnd(); }}
         onScroll={(e) => {
@@ -886,6 +907,7 @@ const styles = themedStyles(() => StyleSheet.create({
   headSubRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
   headDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#34D399' },
   headSub: { color: '#A7F3D0', fontSize: 12, fontWeight: '500' },
+  typingText: { fontSize: 13, fontStyle: 'italic', color: colors.textMuted },
 
   // list header
   listHead: { paddingVertical: space.md, paddingHorizontal: space.lg },

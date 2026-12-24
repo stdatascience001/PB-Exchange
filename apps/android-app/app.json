@@ -33,11 +33,27 @@
       "permissions": [
         "INTERNET",
         "ACCESS_NETWORK_STATE",
-        "VIBRATE"
+        "VIBRATE",
+        "RECORD_AUDIO",
+        "CAMERA"
       ]
     },
     "plugins": [
       "expo-secure-store",
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow PB Exchange to use the microphone to record voice messages in chat."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow PB Exchange to choose photos to send in chat.",
+          "cameraPermission": "Allow PB Exchange to use the camera to take photos to send in chat.",
+          "microphonePermission": false
+        }
+      ],
       [
         "expo-build-properties",
         {

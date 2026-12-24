@@ -38,6 +38,10 @@ export type RootStackParamList = {
   ProfitLossShift: { shiftId: number; title: string; from: string; to: string };
   Prediction: undefined;
   Productivity: undefined;
+  // Chat tab → User Chats → one user's conversation (Developer / Super Admin / Admin)
+  AdminChat: { ledgerId: number; partyName: string; userName: string };
+  // header name → the user's details, Delete chat
+  AdminChatUser: { ledgerId: number; partyName: string };
 };
 
 export type TabParamList = {

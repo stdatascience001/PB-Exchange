@@ -12,9 +12,14 @@ import { useAuth } from '../store/auth';
 
 export type ChatEventMsg =
   | { type: 'entry'; batchId: number; status: string }
-  | { type: 'message'; messageId: number; sender: 'USER' | 'ADMIN'; thread?: 'admin' | 'result' }
+  // change: an existing message was edited / deleted (not a new one)
+  | { type: 'message'; messageId: number; sender: 'USER' | 'ADMIN'; thread?: 'admin' | 'result'; change?: 'edit' | 'delete' }
+  // an admin is typing a message in the Admin chat
+  | { type: 'typing'; sender: 'USER' | 'ADMIN' }
   // inside the app only: a conversation was marked as read (the Chat tab badge updates)
-  | { type: 'read' };
+  | { type: 'read' }
+  // an admin deleted this user's Admin chat
+  | { type: 'cleared' };
 
 type Listener = (ev: ChatEventMsg) => void;
 const listeners = new Set<Listener>();

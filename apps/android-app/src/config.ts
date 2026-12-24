@@ -13,3 +13,12 @@ export const API_URL = Platform.OS === 'web' ? apiPath : raw.replace(/\/+$/, '')
 
 // Dashboard refresh when the live stream is not connected
 export const DASHBOARD_POLL_MS = 10000;
+
+// Admin chat live updates (WebSocket): always the API's own address — the web build's /api proxy
+// (metro.config.js) does not pass WebSocket connections on
+export const WS_URL = raw.replace(/\/+$/, '').replace(/^http/, 'ws');
+// Voice / photo links of the chat (signed /chat-media/... paths) opened outside the app
+export const API_FULL_URL = raw.replace(/\/+$/, '');
+// Admin chat refresh: every 15 s while the live connection is down, once a minute while it is up
+export const CHAT_POLL_MS = 15000;
+export const CHAT_LIVE_POLL_MS = 60000;

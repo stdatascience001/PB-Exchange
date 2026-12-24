@@ -315,6 +315,18 @@ async function ownEditableMessage(ledgerId: number, messageId: number) {
   return m;
 }
 
+// An admin message of the Admin chat (not a Result message) that an admin may change
+async function adminChangeableMessage(ledgerId: number, messageId: number) {
+  if (!Number.isInteger(messageId) || messageId <= 0) throw new NotFoundError('Message not found');
+  const [m] = await pgSql<any[]>`
+    SELECT id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body, reply_to_id, kind, duration_ms, media_width, media_height
+    FROM chat_messages WHERE id = ${messageId} AND ledger_id = ${ledgerId}`;
+  if (!m || m.sender !== 'ADMIN') throw new NotFoundError('Message not found');
+  if (isResultRow(m)) throw new AppError('A Result message cannot be changed', 400, 'RESULT_MESSAGE');
+  if (m.deleted_at) throw new AppError('This message is already deleted', 409, 'MESSAGE_DELETED');
+  return m;
+}
+
 export class ChatService {
   static async listShifts(ledgerId?: number): Promise<ChatShift[]> {
     await ensureChatTables();
@@ -525,6 +537,44 @@ export class ChatService {
     if (!row) throw new AppError('The admin has already read this message, so it can no longer be deleted', 409, 'MESSAGE_READ');
     publishChatEvent({ type: 'message', ledgerId, messageId, sender: 'USER' });
     return toMessage((await withReplies(ledgerId, [row]))[0], 'USER');
+  }
+
+  // ---- an admin's edit / delete of an Admin chat message (staff app / CRM) -------------------
+  // Edit: a text message, until the user has read it (as for the user's own messages).
+  // Delete: any time; the app then shows "This message was deleted" (and no longer gets the text,
+  // photo or voice), the admin pages still see it with a DELETED badge. Result messages: never.
+
+  static async adminEditMessage(ledgerId: number, messageId: number, body: unknown) {
+    await ensureChatTables();
+    const text = typeof body === 'string' ? body.trim() : '';
+    if (!text) throw new AppError('Message is empty', 400);
+    if (text.length > 2000) throw new AppError('Message is too long (2000 characters at most)', 400);
+    const current = await adminChangeableMessage(ledgerId, messageId);
+    if (current.kind === 'voice') throw new AppError('A voice message cannot be edited', 400, 'VOICE_MESSAGE');
+    if (current.kind === 'image') throw new AppError('A photo cannot be edited', 400, 'IMAGE_MESSAGE');
+    if (current.read_at) throw new AppError('The user has already read this message, so it can no longer be edited', 409, 'MESSAGE_READ');
+    if (current.body === text) return toMessage((await withReplies(ledgerId, [current]))[0], 'ADMIN');
+    const [row] = await pgSql<any[]>`
+      UPDATE chat_messages
+      SET body = ${text}, edited_at = NOW(), original_body = COALESCE(original_body, body)
+      WHERE id = ${messageId} AND ledger_id = ${ledgerId} AND sender = 'ADMIN' AND sender_name <> 'Result'
+        AND read_at IS NULL AND deleted_at IS NULL AND kind NOT IN ('voice', 'image')
+      RETURNING id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body, reply_to_id, kind, duration_ms, media_width, media_height`;
+    if (!row) throw new AppError('The user has already read this message, so it can no longer be edited', 409, 'MESSAGE_READ');
+    publishChatEvent({ type: 'message', ledgerId, messageId, sender: 'ADMIN', change: 'edit' });
+    return toMessage((await withReplies(ledgerId, [row]))[0], 'ADMIN');
+  }
+
+  static async adminDeleteMessage(ledgerId: number, messageId: number) {
+    await ensureChatTables();
+    await adminChangeableMessage(ledgerId, messageId);
+    const [row] = await pgSql<any[]>`
+      UPDATE chat_messages SET deleted_at = NOW()
+      WHERE id = ${messageId} AND ledger_id = ${ledgerId} AND sender = 'ADMIN' AND sender_name <> 'Result' AND deleted_at IS NULL
+      RETURNING id, sender, sender_name, body, created_at, read_at, edited_at, deleted_at, original_body, reply_to_id, kind, duration_ms, media_width, media_height`;
+    if (!row) throw new AppError('This message is already deleted', 409, 'MESSAGE_DELETED');
+    publishChatEvent({ type: 'message', ledgerId, messageId, sender: 'ADMIN', change: 'delete' });
+    return toMessage((await withReplies(ledgerId, [row]))[0], 'ADMIN');
   }
 
   // replyToId (optional): the message this one answers, from the same Admin chat

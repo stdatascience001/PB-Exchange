@@ -156,7 +156,18 @@ admin.post('/users/:id/logout', h(req => ChatAdminService.logoutAll(idParam(req)
 admin.get('/users/:id/messages', h(req => ChatAdminService.messages(
   idParam(req), Number(req.query.beforeId) > 0 ? Number(req.query.beforeId) : undefined,
 )));
+admin.delete('/users/:id/messages', rateLimit('chat-admin-clear', 20, 60 * 1000), h(req => ChatAdminService.clearChat(idParam(req), req.user!), 'Chat deleted'));
 admin.post('/users/:id/messages', h(req => ChatAdminService.sendMessage(idParam(req), req.user!, req.body?.body, req.body?.replyToId), 'Message sent'));
+
+// the admin's own message: edit (text, until the user read it) / delete; typing signal for the app
+const msgIdParam = (req: Request) => idParam(req, 'messageId');
+admin.put('/users/:id/messages/:messageId', rateLimit('chat-admin-edit', 60, 60 * 1000), h(req => ChatAdminService.editMessage(
+  idParam(req), msgIdParam(req), req.body?.body,
+), 'Message updated'));
+admin.delete('/users/:id/messages/:messageId', rateLimit('chat-admin-edit', 60, 60 * 1000), h(req => ChatAdminService.deleteMessage(
+  idParam(req), msgIdParam(req),
+), 'Message deleted'));
+admin.post('/users/:id/typing', rateLimit('chat-admin-typing', 60, 60 * 1000), h(req => ChatAdminService.typing(idParam(req))));
 
 admin.post('/users/:id/messages/voice', h(req => ChatAdminService.sendVoice(
   idParam(req), req.user!, req.body?.audio, req.body?.durationMs, req.body?.replyToId,

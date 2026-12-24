@@ -223,6 +223,14 @@ export const ChatUsersPage: React.FC = () => {
     loadMessages(u.ledgerId).then(() => load(true));
   };
 
+  // Esc closes the chat popup
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   const stopTracks = () => {
     const r = recRef.current;
     if (!r) return;
@@ -437,8 +445,12 @@ export const ChatUsersPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Chat opens as a popup over the page (click outside / Esc / × closes it) */}
         {open && (
-          <div className="bg-white rounded-md shadow-sm border border-slate-300 w-full lg:w-[380px] flex flex-col max-h-[75vh]">
+          <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3"
+            onMouseDown={e => { if (e.target === e.currentTarget) setOpen(null); }}>
+          <div role="dialog" aria-modal="true" aria-label={`Chat with ${open.partyName}`}
+            className="bg-white rounded-lg shadow-2xl border border-slate-300 w-full max-w-[560px] h-[85vh] flex flex-col">
             <div className="bg-[#152847] text-white px-3 py-2 rounded-t-md flex items-center">
               <div className="font-bold">{open.partyName} <span className="font-mono font-normal text-[10px] opacity-80">({open.userName})</span></div>
               <span title={live ? 'New messages show right away' : 'Refreshing every 10 seconds'}
@@ -446,7 +458,7 @@ export const ChatUsersPage: React.FC = () => {
                 {live ? '● LIVE' : '○ 10s'}
               </span>
               {typing[open.ledgerId] && <span className="ml-2 text-[10px] italic text-emerald-300">typing…</span>}
-              <button type="button" onClick={() => setOpen(null)} className="ml-auto text-lg leading-none px-1">×</button>
+              <button type="button" onClick={() => setOpen(null)} title="Close (Esc)" className="ml-auto text-2xl leading-none px-1 hover:text-slate-300">×</button>
             </div>
             <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5 bg-[#f4f6f9] min-h-[240px]">
               {messages.length === 0 && <div className="text-center text-slate-400 py-8">No messages yet.</div>}
@@ -460,7 +472,7 @@ export const ChatUsersPage: React.FC = () => {
                   <div className={`max-w-[80%] rounded-lg px-2.5 py-1.5 shadow-xs ${m.sender === 'ADMIN' ? 'bg-[#1d4ed8] text-white' : m.deletedAt ? 'bg-red-50 border border-red-200' : m.editedAt ? 'bg-amber-50 border border-amber-200' : 'bg-white border border-slate-200'}`}>
                     {/* the user's edit / delete: a status badge, and the text it had */}
                     {m.deletedAt && (
-                      <div className="mb-0.5"><span className="inline-block rounded px-1.5 py-px text-[9px] font-bold bg-red-600 text-white">DELETED BY USER · {fmtTime(m.deletedAt)}</span></div>
+                      <div className="mb-0.5"><span className="inline-block rounded px-1.5 py-px text-[9px] font-bold bg-red-600 text-white">{m.sender === 'ADMIN' ? 'DELETED BY ADMIN' : 'DELETED BY USER'} · {fmtTime(m.deletedAt)}</span></div>
                     )}
                     {m.editedAt && !m.deletedAt && (
                       <div className="mb-0.5"><span className="inline-block rounded px-1.5 py-px text-[9px] font-bold bg-amber-500 text-white">EDITED · {fmtTime(m.editedAt)}</span></div>
@@ -553,6 +565,7 @@ export const ChatUsersPage: React.FC = () => {
                 className="px-3 py-1.5 bg-[#059669] hover:bg-[#047857] text-white font-bold rounded disabled:opacity-50">Send</button>
             </div>
             )}
+          </div>
           </div>
         )}
       </div>

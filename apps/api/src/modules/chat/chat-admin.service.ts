@@ -4,6 +4,7 @@ import { AppError, NotFoundError } from '../../common/errors.js';
 import { redis } from '../../config/redis.js';
 import { TransactionService } from '../transactions/transaction.service.js';
 import { ensureChatTables } from './chat.db.js';
+import { discardMedia } from './chat-media.js';
 import { loadBatches, ChatService } from './chat.service.js';
 import { publishChatEvent, pushToLedger } from './chat.events.js';
 import { onlineKey } from './chat-auth.middleware.js';
@@ -173,8 +174,15 @@ export class ChatAdminService {
              s.last_seen_at, s.device, s.created_at AS session_at,
              (SELECT COUNT(*)::int FROM chat_messages m WHERE m.ledger_id = l.id AND m.sender = 'USER' AND m.read_at IS NULL) AS unread,
              (SELECT MAX(m.created_at) FROM chat_messages m WHERE m.ledger_id = l.id) AS last_message_at,
-             (SELECT COUNT(*)::int FROM chat_entry_batches b WHERE b.ledger_id = l.id AND b.status = 'PENDING') AS pending
+             (SELECT COUNT(*)::int FROM chat_entry_batches b WHERE b.ledger_id = l.id AND b.status = 'PENDING') AS pending,
+             lm.sender AS lm_sender, lm.body AS lm_body, lm.kind AS lm_kind, lm.deleted_at AS lm_deleted_at, lm.created_at AS lm_created_at
       FROM ledgers l
+      -- the last message of the Admin chat (not the automatic Result messages), for the list preview
+      LEFT JOIN LATERAL (
+        SELECT m.sender, m.body, m.kind, m.deleted_at, m.created_at FROM chat_messages m
+        WHERE m.ledger_id = l.id AND NOT (m.sender = 'ADMIN' AND m.sender_name = 'Result')
+        ORDER BY m.id DESC LIMIT 1
+      ) lm ON TRUE
       LEFT JOIN LATERAL (
         SELECT last_seen_at, device, created_at FROM chat_sessions cs
         WHERE cs.ledger_id = l.id AND cs.revoked_at IS NULL AND cs.expires_at > NOW()
@@ -212,6 +220,14 @@ export class ChatAdminService {
       unread: r.unread,
       pending: r.pending,
       lastMessageAt: r.last_message_at ? new Date(r.last_message_at).toISOString() : null,
+      // Admin chat's last message (staff app chat list): text cut short, kind for voice / photo
+      lastMessage: r.lm_sender ? {
+        sender: r.lm_sender as 'USER' | 'ADMIN',
+        body: r.lm_deleted_at ? 'This message was deleted' : String(r.lm_body ?? '').slice(0, 120),
+        kind: (r.lm_kind === 'voice' || r.lm_kind === 'image' ? r.lm_kind : 'text') as 'text' | 'voice' | 'image',
+        deleted: !!r.lm_deleted_at,
+        createdAt: new Date(r.lm_created_at).toISOString(),
+      } : null,
     }));
   }
 
@@ -242,6 +258,23 @@ export class ChatAdminService {
     return { ledgerId, loggedOut: rows.length };
   }
 
+  // Delete chat (staff app → user detail): removes every message of the user's Admin chat, for
+  // the user's app as well, with its voice / photo files. The automatic Result messages stay.
+  // Entries (chat_entry_batches) are not messages and are not touched.
+  static async clearChat(ledgerId: number, user: UserSession) {
+    await ensureChatTables();
+    const [l] = await pgSql`SELECT id FROM ledgers WHERE id = ${ledgerId}`;
+    if (!l) throw new NotFoundError('Ledger not found');
+    const rows = await pgSql<Array<{ media_path: string | null }>>`
+      DELETE FROM chat_messages
+      WHERE ledger_id = ${ledgerId} AND NOT (sender = 'ADMIN' AND sender_name = 'Result')
+      RETURNING media_path`;
+    await Promise.all(rows.filter(r => r.media_path).map(r => discardMedia(r.media_path!)));
+    publishChatEvent({ type: 'cleared', ledgerId });
+    console.info(`[Chat] ${await actorName(user)} deleted the chat of ledger ${ledgerId} (${rows.length} messages)`);
+    return { ledgerId, deleted: rows.length };
+  }
+
   static async messages(ledgerId: number, beforeId?: number) {
     const [l] = await pgSql`SELECT id FROM ledgers WHERE id = ${ledgerId}`;
     if (!l) throw new NotFoundError('Ledger not found');
@@ -257,6 +290,20 @@ export class ChatAdminService {
     const msg = await ChatService.sendMessage(ledgerId, 'ADMIN', await actorName(user), body, replyToId);
     void pushToLedger(ledgerId, 'New message', msg.body.slice(0, 120), { messageId: msg.id }, 'message');
     return msg;
+  }
+
+  static async editMessage(ledgerId: number, messageId: number, body: unknown) {
+    return ChatService.adminEditMessage(ledgerId, messageId, body);
+  }
+
+  static async deleteMessage(ledgerId: number, messageId: number) {
+    return ChatService.adminDeleteMessage(ledgerId, messageId);
+  }
+
+  // "typing…" in the user's app while an admin types a message
+  static async typing(ledgerId: number) {
+    publishChatEvent({ type: 'typing', ledgerId, sender: 'ADMIN' });
+    return { ok: true };
   }
 
   // Voice message from the admin page (recorded in the browser)

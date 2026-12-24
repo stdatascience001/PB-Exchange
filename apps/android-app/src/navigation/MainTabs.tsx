@@ -11,6 +11,7 @@ import { DashboardScreen } from '../screens/DashboardScreen';
 import { MasterScreen } from '../screens/MasterScreen';
 import { ReportScreen } from '../screens/ReportScreen';
 import { useAuth } from '../store/auth';
+import { isChatAdmin, totalUnread, useAdminChat, useAdminChatConnection } from '../store/adminChat';
 import { colors } from '../theme';
 import { tap } from '../utils/haptics';
 import type { TabParamList } from './types';
@@ -22,6 +23,11 @@ const Tab = createBottomTabNavigator<TabParamList>();
 export function MainTabs() {
   const insets = useSafeAreaInsets();
   const role = useAuth((s) => s.user?.roleName);
+  // Developer / Super Admin / Admin: chat with the app users — the list + live connection run while
+  // signed in, and the Chat tab shows how many user messages are unread
+  const chatAdmin = isChatAdmin(role);
+  useAdminChatConnection(chatAdmin);
+  const chatUnread = useAdminChat((s) => totalUnread(s.users));
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -42,7 +48,11 @@ export function MainTabs() {
       <Tab.Screen name="Dashboard" component={DashboardScreen} />
       {hasMasterTab(role) && <Tab.Screen name="Master" component={MasterScreen} />}
       {hasReportTab(role) && <Tab.Screen name="Report" component={ReportScreen} />}
-      <Tab.Screen name="Chat" component={ChatScreen} />
+      <Tab.Screen
+        name="Chat"
+        component={ChatScreen}
+        options={chatAdmin && chatUnread > 0 ? { tabBarBadge: chatUnread > 99 ? '99+' : chatUnread, tabBarBadgeStyle: styles.badge } : undefined}
+      />
     </Tab.Navigator>
   );
 }
@@ -59,4 +69,5 @@ function tabIcon(name: keyof TabParamList, color: string) {
 const styles = StyleSheet.create({
   bar: { backgroundColor: colors.navy, borderTopWidth: 0, paddingTop: 8 },
   label: { fontSize: 15, fontWeight: '600', marginTop: 2 },
+  badge: { backgroundColor: colors.crimson, color: colors.white, fontSize: 11, fontWeight: '700' },
 });

@@ -64,7 +64,7 @@ function useUnread() {
     return () => { stop(); sub.remove(); };
   }, [load]);
   // only an admin's message (or the user reading a conversation) changes the count
-  useChatEvent((ev) => { if ((ev.type === 'message' && ev.sender === 'ADMIN') || ev.type === 'read') void load(); });
+  useChatEvent((ev) => { if ((ev.type === 'message' && ev.sender === 'ADMIN') || ev.type === 'read' || ev.type === 'cleared') void load(); });
   return { unread, refresh: load };
 }
 
@@ -75,7 +75,7 @@ function useNotifications() {
   useEffect(() => { void load(); }, [load]);
   useChatEvent((ev) => {
     if (Platform.OS !== 'web') return;
-    if (ev.type === 'message' && ev.sender === 'ADMIN') {
+    if (ev.type === 'message' && ev.sender === 'ADMIN' && !ev.change) {
       if (ev.thread === 'result') showDesktopNotification('result', 'Result declared', 'Open PB Chat to see the result');
       else showDesktopNotification('message', 'New message', 'You have a new message from Admin');
     } else if (ev.type === 'entry' && (ev.status === 'ACCEPTED' || ev.status === 'REJECTED')) {

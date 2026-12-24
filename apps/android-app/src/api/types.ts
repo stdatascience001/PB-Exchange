@@ -168,3 +168,37 @@ export interface MyMessage {
   flashMessage: string;
   updatedAt: string | null;
 }
+
+// ---- Admin chat with the chat-app users (GET /chat-admin/users, /chat-admin/users/:id/messages) ----
+export interface AdminChatUser {
+  ledgerId: number;
+  partyName: string;
+  userName: string;
+  isLocked: boolean;
+  chatEnabled: boolean;
+  hasLoggedIn: boolean;
+  isOnline: boolean;
+  lastSeenAt: string | null;
+  device?: string | null;
+  mustChangePassword?: boolean;
+  unread: number;
+  pending: number;
+  lastMessageAt: string | null;
+  lastMessage?: { sender: 'USER' | 'ADMIN'; body: string; kind: 'text' | 'voice' | 'image'; deleted: boolean; createdAt: string } | null;
+}
+
+export interface AdminChatMessage {
+  id: number;
+  sender: 'USER' | 'ADMIN';
+  senderName: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  originalBody?: string;
+  replyTo?: { id: number; sender: 'USER' | 'ADMIN'; senderName: string; body: string; deleted: boolean } | null;
+  kind?: 'text' | 'voice' | 'image';
+  voice?: { url: string; durationMs: number } | null;
+  image?: { url: string; width: number | null; height: number | null } | null;
+}
