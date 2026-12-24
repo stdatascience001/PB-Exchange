@@ -68,6 +68,7 @@ import { MessageManagePage } from './pages/MessageManagePage.js';
 import { FlashMessageManagePage } from './pages/FlashMessageManagePage.js';
 import { ChatNumbersPage } from './pages/ChatNumbersPage.js';
 import { ChatUsersPage } from './pages/ChatUsersPage.js';
+import { WhatsAppGroupsPage } from './pages/WhatsAppGroupsPage.js';
 import { StaffAttendancePage } from './pages/StaffAttendancePage.js';
 import { PayrollAttendancePage } from './pages/PayrollAttendancePage.js';
 import { SalaryRegisterPage } from './pages/SalaryRegisterPage.js';
@@ -178,6 +179,8 @@ const PATH_TO_PAGE: Record<string, string> = {
   // Chat app (apps/android-chat-app) — admin side
   '/chat_numbers': 'chat-numbers',
   '/chat_users': 'chat-users',
+  // WhatsApp group inbox (apps/api/src/modules/whatsapp)
+  '/whatsapp_groups': 'whatsapp-groups',
   '/rpt_staff_attendance': 'staff-attendance',
   // Live panel's own spelling of this page's address
   '/rpt_staff_attandance': 'staff-attendance',
@@ -250,6 +253,7 @@ const PAGE_TO_PATH: Record<string, string> = {
   'flash-message-manage': '/flash_msg_manage',
   'chat-numbers': '/chat_numbers',
   'chat-users': '/chat_users',
+  'whatsapp-groups': '/whatsapp_groups',
   'staff-attendance': '/rpt_staff_attendance',
   'payroll-attendance-manage': '/payroll_attendance',
   'salary-register': '/payroll_salary_register',
@@ -612,6 +616,7 @@ export const App: React.FC = () => {
     'flash-message-manage',
     'chat-numbers',
     'chat-users',
+    'whatsapp-groups',
     'staff-attendance',
     'payroll-attendance-manage',
     'salary-register',
@@ -854,6 +859,7 @@ export const App: React.FC = () => {
           {currentPage === 'flash-message-manage' && <FlashMessageManagePage />}
           {currentPage === 'chat-numbers' && <ChatNumbersPage />}
           {currentPage === 'chat-users' && <ChatUsersPage />}
+          {currentPage === 'whatsapp-groups' && <WhatsAppGroupsPage />}
           {currentPage === 'staff-attendance' && <StaffAttendancePage />}
           {currentPage === 'payroll-attendance-manage' && <PayrollAttendancePage />}
           {currentPage === 'salary-register' && <SalaryRegisterPage />}

@@ -5,6 +5,7 @@ import { ensureReportIndexes } from './common/report-indexes.js';
 import { initDbTimezone } from '@pb/database';
 import { startLedgerAutoLock } from './modules/ledgers/ledger-auto-lock.js';
 import { attachChatAdminWs } from './modules/chat/chat-admin-ws.js';
+import { startWhatsApp, stopWhatsApp } from './modules/whatsapp/whatsapp.client.js';
 
 const app = createApp();
 
@@ -24,6 +25,8 @@ void initDbTimezone().then((dbTimeZone) => {
     void ensureReportIndexes();
     // Daily 5:00 AM party auto lock (14 days without an entry)
     startLedgerAutoLock();
+    // WhatsApp group inbox connection (only with WHATSAPP_ENABLED=true)
+    void startWhatsApp();
   });
   // Chat Users page live updates (WebSocket on the same port, /api/v1/chat-admin/ws)
   attachChatAdminWs(server);
@@ -31,6 +34,7 @@ void initDbTimezone().then((dbTimeZone) => {
 
 process.on('SIGTERM', () => {
   console.log('SIGTERM signal received: closing HTTP server');
+  void stopWhatsApp();
   server?.close(() => {
     console.log('HTTP server closed');
   });

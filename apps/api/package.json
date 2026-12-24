@@ -12,6 +12,7 @@
     "@pb/database": "*",
     "@pb/types": "*",
     "@pb/validation": "*",
+    "@whiskeysockets/baileys": "^7.3.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
@@ -19,6 +20,8 @@
     "ioredis": "^5.5.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4",
     "ws": "^8.23.4",
     "zod": "^3.24.2"
   },
@@ -28,6 +31,7 @@
     "@types/jsonwebtoken": "^9.0.8",
     "@types/morgan": "^1.9.9",
     "@types/node": "^22.13.4",
+    "@types/qrcode": "^1.5.5",
     "@types/ws": "^8.18.2",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3"

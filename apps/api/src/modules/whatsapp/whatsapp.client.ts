@@ -1,0 +1,576 @@
+import os from 'os';
+import crypto from 'crypto';
+import pino from 'pino';
+import QRCode from 'qrcode';
+import { sql as pgSql } from '@pb/database';
+import { env } from '../../config/env.js';
+import { ensureWhatsAppTables } from './whatsapp.db.js';
+
+// The WhatsApp connection behind Transactions → WhatsApp Groups.
+//
+// A WhatsApp number is linked to the CRM like WhatsApp Web: the page shows a QR code, the phone
+// scans it (WhatsApp → Linked devices → Link a device), and from then on this process receives the
+// number's group messages (and its 1-on-1 chats, when that setting is on) and sends the replies
+// written in the CRM. It uses Baileys, an
+// unofficial WhatsApp Web library: WhatsApp does not allow it, and it can ban the number. Use a
+// separate number, not the business owner's own.
+//
+// - The login keys are kept in PostgreSQL (wa_auth), so a restart / redeploy needs no new scan.
+// - Only one API process may hold the connection (two at once make WhatsApp drop both). The
+//   processes share a lease in wa_state: the holder renews it every 10 s; if it stops, another
+//   takes over after 30 s.
+// - The web page never talks to this process directly: it reads wa_state / wa_groups /
+//   wa_messages, and asks for things (connect, logout, a reply) by writing rows that the holder
+//   picks up every second. So it works the same with one API process or several.
+// - Off unless WHATSAPP_ENABLED=true.
+
+type Baileys = typeof import('@whiskeysockets/baileys');
+let baileysPromise: Promise<Baileys> | null = null;
+// Baileys is an ES module and this API is built as CommonJS: loaded with import() on first use
+const loadBaileys = () => (baileysPromise ??= import('@whiskeysockets/baileys'));
+
+const OWNER = `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString('hex')}`;
+const LEASE_TICK_MS = 10_000;
+const WORK_TICK_MS = 1_000;
+// Replies go out one at a time, 1.5–2.5 s apart: a burst of messages is what gets numbers banned
+const SEND_GAP_MS = 1_500;
+const SEND_JITTER_MS = 1_000;
+// Profile photos are asked for one chat at a time, 3 s apart (asking for all at once looks like a
+// bot to WhatsApp), and asked again after a day (WhatsApp's photo links stop working after a while)
+const AVATAR_GAP_MS = 3_000;
+
+const logger = pino({ level: process.env.WHATSAPP_LOG_LEVEL || 'silent' });
+
+let isOwner = false;
+let sock: any = null;
+let starting = false;
+let connected = false;
+let retries = 0;
+let reconnectAt = 0;
+let nextSendAt = 0;
+let nextAvatarAt = 0;
+let working = false;
+let leaseTimer: NodeJS.Timeout | null = null;
+let workTimer: NodeJS.Timeout | null = null;
+
+const warn = (msg: string, err?: unknown) =>
+  console.warn(`[WhatsApp] ${msg}${err ? `: ${(err as Error)?.message || err}` : ''}`);
+
+async function setState(fields: Record<string, unknown>) {
+  await pgSql`UPDATE wa_state SET ${pgSql(fields as Record<string, any>)}, updated_at = NOW() WHERE id = 1`;
+}
+
+// ---- Login keys in PostgreSQL ------------------------------------------------------------------
+async function dbAuthState(B: Baileys) {
+  const { BufferJSON, initAuthCreds, proto } = B;
+  const decode = (value: string) => JSON.parse(value, BufferJSON.reviver);
+  const encode = (data: unknown) => JSON.stringify(data, BufferJSON.replacer);
+
+  const [row] = await pgSql<Array<{ value: string }>>`SELECT value FROM wa_auth WHERE id = 'creds'`;
+  const creds = row ? decode(row.value) : initAuthCreds();
+
+  const keys = {
+    get: async (type: string, ids: string[]) => {
+      const out: Record<string, any> = {};
+      if (!ids.length) return out;
+      const rows = await pgSql<Array<{ id: string; value: string }>>`
+        SELECT id, value FROM wa_auth WHERE id IN ${pgSql(ids.map((id) => `${type}-${id}`))}`;
+      const prefix = `${type}-`.length;
+      for (const r of rows) {
+        let value = decode(r.value);
+        if (type === 'app-state-sync-key' && value) value = proto.Message.AppStateSyncKeyData.fromObject(value);
+        if (value !== null && value !== undefined) out[r.id.slice(prefix)] = value;
+      }
+      return out;
+    },
+    set: async (data: Record<string, Record<string, unknown>>) => {
+      await pgSql.begin(async (tx: any) => {
+        for (const type of Object.keys(data)) {
+          for (const id of Object.keys(data[type] || {})) {
+            const key = `${type}-${id}`;
+            const value = data[type][id];
+            if (value) {
+              await tx`INSERT INTO wa_auth (id, value) VALUES (${key}, ${encode(value)})
+                       ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value`;
+            } else {
+              await tx`DELETE FROM wa_auth WHERE id = ${key}`;
+            }
+          }
+        }
+      });
+    },
+  };
+
+  const saveCreds = async () => {
+    await pgSql`INSERT INTO wa_auth (id, value) VALUES ('creds', ${encode(creds)})
+                ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value`;
+  };
+  return { state: { creds, keys }, saveCreds };
+}
+
+// A number has been linked (the saved login has the account in it)
+async function hasLinkedSession(): Promise<boolean> {
+  const [r] = await pgSql<Array<{ me: string | null }>>`
+    SELECT (value::json -> 'me' ->> 'id') AS me FROM wa_auth WHERE id = 'creds'`;
+  return !!r?.me;
+}
+
+async function clearSession() {
+  await pgSql`DELETE FROM wa_auth`;
+}
+
+// ---- Connection -------------------------------------------------------------------------------
+const phoneOf = (jid?: string | null) => (jid ? jid.split('@')[0].split(':')[0] : '');
+
+async function startSocket() {
+  if (sock || starting) return;
+  starting = true;
+  try {
+    const B = await loadBaileys();
+    const { state, saveCreds } = await dbAuthState(B);
+    let version: [number, number, number] | undefined;
+    try {
+      version = (await B.fetchLatestBaileysVersion()).version as [number, number, number];
+    } catch { /* Baileys' own default version */ }
+
+    await setState({ status: 'CONNECTING', qr: null });
+    const s = B.makeWASocket({
+      auth: { creds: state.creds, keys: B.makeCacheableSignalKeyStore(state.keys as any, logger as any) },
+      logger: logger as any,
+      browser: B.Browsers.ubuntu('PB CRM'),
+      ...(version ? { version } : {}),
+      markOnlineOnConnect: false,
+      // On linking, WhatsApp sends the recent chats (not the full history): they fill the inbox
+      syncFullHistory: false,
+      shouldSyncHistoryMessage: () => true,
+      generateHighQualityLinkPreview: false,
+      getMessage: async () => undefined,
+    });
+    sock = s;
+
+    s.ev.on('creds.update', () => { saveCreds().catch((err) => warn('saving login failed', err)); });
+    s.ev.on('connection.update', (u: any) => { onConnectionUpdate(B, s, state.creds, u).catch((err) => warn('connection update failed', err)); });
+    s.ev.on('messages.upsert', (ev: any) => { onMessages(B, s, ev).catch((err) => warn('saving messages failed', err)); });
+    s.ev.on('groups.upsert', (groups: any[]) => { saveGroups(groups).catch((err) => warn('saving groups failed', err)); });
+    s.ev.on('groups.update', (updates: any[]) => { updateGroups(updates).catch((err) => warn('updating groups failed', err)); });
+    s.ev.on('messaging-history.set', (ev: any) => { onHistory(B, s, ev).catch((err) => warn('saving chat history failed', err)); });
+    s.ev.on('contacts.upsert', (contacts: any[]) => { saveContactNames(contacts).catch(() => undefined); });
+    s.ev.on('contacts.update', (contacts: any[]) => { saveContactNames(contacts).catch(() => undefined); });
+  } catch (err) {
+    warn('could not start', err);
+    sock = null;
+    scheduleReconnect();
+    await setState({ status: 'RECONNECTING', last_error: String((err as Error)?.message || err).slice(0, 500) }).catch(() => undefined);
+  } finally {
+    starting = false;
+  }
+}
+
+function scheduleReconnect(immediate = false) {
+  retries += 1;
+  const delay = immediate ? 1_000 : Math.min(60_000, 2_000 * 2 ** Math.min(retries - 1, 5));
+  reconnectAt = Date.now() + delay;
+}
+
+async function onConnectionUpdate(B: Baileys, s: any, creds: any, u: any) {
+  if (sock !== s) return;
+  const { connection, lastDisconnect, qr } = u;
+
+  if (qr) {
+    const dataUrl = await QRCode.toDataURL(qr, { margin: 1, width: 320 });
+    await setState({ status: 'QR', qr: dataUrl, last_error: null });
+  }
+
+  if (connection === 'open') {
+    connected = true;
+    retries = 0;
+    reconnectAt = 0;
+    const me = s.user || {};
+    await setState({
+      status: 'CONNECTED', qr: null, last_error: null, connect_requested: false,
+      phone: phoneOf(me.id) || null, display_name: (me.name || me.verifiedName || me.notify || null),
+    });
+    syncGroups(s).catch((err) => warn('loading groups failed', err));
+    return;
+  }
+
+  if (connection === 'close') {
+    connected = false;
+    sock = null;
+    const code = (lastDisconnect?.error as any)?.output?.statusCode as number | undefined;
+    const reason = String(lastDisconnect?.error?.message || 'Connection closed').slice(0, 500);
+    const DR = B.DisconnectReason;
+
+    if (code === DR.loggedOut) {
+      // the CRM was removed from the phone's Linked devices (or the number was logged out)
+      await clearSession();
+      await setState({ status: 'IDLE', qr: null, phone: null, display_name: null, connect_requested: false, last_error: 'Logged out from the phone. Connect again to show a new QR code.' });
+      return;
+    }
+    if (!creds?.me?.id && code !== DR.restartRequired) {
+      // not linked yet, and the QR codes ran out without a scan: wait for the next Connect click
+      await clearSession();
+      await setState({ status: 'IDLE', qr: null, connect_requested: false, last_error: 'The QR code was not scanned in time. Click Connect to show a new one.' });
+      return;
+    }
+    // 515 right after a scan is normal (WhatsApp asks for a fresh connection)
+    scheduleReconnect(code === DR.restartRequired);
+    await setState({ status: 'RECONNECTING', qr: null, last_error: code === DR.restartRequired ? null : `${reason}${code ? ` (${code})` : ''}` });
+  }
+}
+
+async function stopSocket() {
+  const s = sock;
+  sock = null;
+  connected = false;
+  if (!s) return;
+  try { await s.end(undefined); } catch { /* already closed */ }
+}
+
+async function doLogout() {
+  const s = sock;
+  sock = null;
+  connected = false;
+  if (s) {
+    try { await s.logout(); } catch { /* the phone may already have removed it */ }
+    try { await s.end(undefined); } catch { /* already closed */ }
+  }
+  await clearSession();
+  await setState({ status: 'IDLE', qr: null, phone: null, display_name: null, connect_requested: false, logout_requested: false, last_error: null });
+}
+
+// ---- Groups -----------------------------------------------------------------------------------
+async function upsertGroup(g: any) {
+  if (!g?.id || !String(g.id).endsWith('@g.us')) return;
+  const subject = String(g.subject || '').slice(0, 255);
+  const participants = Array.isArray(g.participants) ? g.participants.length : 0;
+  await pgSql`
+    INSERT INTO wa_groups (jid, subject, participants, left_group, updated_at)
+    VALUES (${g.id}, ${subject}, ${participants}, FALSE, NOW())
+    ON CONFLICT (jid) DO UPDATE SET subject = EXCLUDED.subject, participants = EXCLUDED.participants,
+      left_group = FALSE, updated_at = NOW()`;
+}
+
+async function syncGroups(s: any) {
+  const all = (await s.groupFetchAllParticipating()) as Record<string, any>;
+  const groups = Object.values(all || {});
+  for (const g of groups) await upsertGroup(g);
+  const jids = groups.map((g) => g.id);
+  if (jids.length) await pgSql`UPDATE wa_groups SET left_group = TRUE WHERE is_group AND jid NOT IN ${pgSql(jids)}`;
+  else await pgSql`UPDATE wa_groups SET left_group = TRUE WHERE is_group`;
+}
+
+async function saveGroups(groups: any[]) {
+  for (const g of groups || []) await upsertGroup(g);
+}
+
+async function updateGroups(updates: any[]) {
+  for (const u of updates || []) {
+    if (!u?.id) continue;
+    if (typeof u.subject === 'string') {
+      await pgSql`UPDATE wa_groups SET subject = ${u.subject.slice(0, 255)}, updated_at = NOW() WHERE jid = ${u.id}`;
+    }
+  }
+}
+
+// A chat this process has not seen yet: add it (a group's name is fetched; a 1-on-1 chat is named
+// after the person: their WhatsApp name, else the number)
+async function ensureChat(s: any, jid: string, isGroup: boolean, name: string | null) {
+  const inserted = await pgSql`
+    INSERT INTO wa_groups (jid, subject, is_group, participants)
+    VALUES (${jid}, ${isGroup ? '' : (name || phoneOf(jid)).slice(0, 255)}, ${isGroup}, ${isGroup ? 0 : 2})
+    ON CONFLICT (jid) DO NOTHING RETURNING jid`;
+  if (inserted.length && isGroup) {
+    try { await upsertGroup(await s.groupMetadata(jid)); } catch { /* the name stays empty until the next sync */ }
+  } else if (!inserted.length && !isGroup && name) {
+    // the number was the only name known so far
+    await pgSql`UPDATE wa_groups SET subject = ${name.slice(0, 255)} WHERE jid = ${jid} AND NOT is_group AND subject = ${phoneOf(jid)}`;
+  }
+}
+
+// Names from the phone's contacts (the name saved on the phone first, else their own WhatsApp name)
+async function saveContactNames(contacts: any[]) {
+  for (const c of contacts || []) {
+    const name = String(c?.name || c?.notify || '').trim().slice(0, 255);
+    if (!name) continue;
+    const jids = [c.phoneNumber, c.id, c.lid].filter((j: unknown): j is string => typeof j === 'string' && !j.endsWith('@g.us'));
+    if (!jids.length) continue;
+    await pgSql`UPDATE wa_groups SET subject = ${name} WHERE NOT is_group AND jid IN ${pgSql(jids)} AND subject <> ${name}`;
+  }
+}
+
+// 1-on-1 chats are kept only when WhatsApp Groups → "Show 1-on-1 chats" is on
+async function personalEnabled(): Promise<boolean> {
+  const [r] = await pgSql<Array<{ on: boolean }>>`SELECT personal_enabled AS on FROM wa_state WHERE id = 1`;
+  return !!r?.on;
+}
+
+// The recent chats WhatsApp sends right after linking
+async function onHistory(B: Baileys, s: any, ev: { messages?: any[]; contacts?: any[] }) {
+  await onMessages(B, s, { messages: ev.messages || [], type: 'append' });
+  await saveContactNames(ev.contacts || []);
+}
+
+// ---- Messages ---------------------------------------------------------------------------------
+type Extracted = { kind: string; body: string; ctx?: any };
+
+function extract(B: Baileys, message: any): Extracted | null {
+  const content = B.normalizeMessageContent(message);
+  if (!content) return null;
+  const type = B.getContentType(content);
+  const m: any = type ? (content as any)[type] : null;
+  switch (type) {
+    case 'conversation': return { kind: 'text', body: String(content.conversation || '') };
+    case 'extendedTextMessage': return { kind: 'text', body: String(m?.text || ''), ctx: m?.contextInfo };
+    case 'imageMessage': return { kind: 'image', body: String(m?.caption || ''), ctx: m?.contextInfo };
+    case 'videoMessage': return { kind: 'video', body: String(m?.caption || ''), ctx: m?.contextInfo };
+    case 'audioMessage': return { kind: m?.ptt ? 'voice' : 'audio', body: '', ctx: m?.contextInfo };
+    case 'documentMessage': return { kind: 'document', body: String(m?.caption || m?.fileName || ''), ctx: m?.contextInfo };
+    case 'stickerMessage': return { kind: 'sticker', body: '', ctx: m?.contextInfo };
+    case 'locationMessage': return { kind: 'location', body: String(m?.name || m?.address || ''), ctx: m?.contextInfo };
+    case 'contactMessage': return { kind: 'contact', body: String(m?.displayName || ''), ctx: m?.contextInfo };
+    case 'pollCreationMessage':
+    case 'pollCreationMessageV2':
+    case 'pollCreationMessageV3': return { kind: 'poll', body: String(m?.name || ''), ctx: m?.contextInfo };
+    // reactions, deletes, edits, key exchanges and the like are not shown
+    default: return null;
+  }
+}
+
+const KIND_LABEL: Record<string, string> = {
+  image: '📷 Photo', video: '🎥 Video', voice: '🎤 Voice message', audio: '🎵 Audio', document: '📄 Document',
+  sticker: 'Sticker', location: '📍 Location', contact: '👤 Contact', poll: '📊 Poll',
+};
+export const previewOf = (kind: string, body: string) =>
+  (body ? (kind === 'text' ? body : `${KIND_LABEL[kind] || kind}: ${body}`) : (KIND_LABEL[kind] || '')).slice(0, 200);
+
+// The message's time as ISO text (this project's postgres client does not take Date parameters)
+const tsOf = (t: any): string => {
+  const n = typeof t === 'number' ? t : typeof t?.toNumber === 'function' ? t.toNumber() : Number(t);
+  return (Number.isFinite(n) && n > 0 ? new Date(n * 1000) : new Date()).toISOString();
+};
+
+// The sender's phone-number address when WhatsApp gives one (in some groups the main address is
+// a privacy id ending in @lid, and the phone number comes as the "alt" address)
+const senderOf = (key: any): string | null => {
+  const a = key?.participant as string | undefined;
+  const b = key?.participantAlt as string | undefined;
+  if (a?.endsWith('@s.whatsapp.net')) return a;
+  if (b?.endsWith('@s.whatsapp.net')) return b;
+  return a || b || null;
+};
+
+// The chat a message belongs to: a group, or a person (by phone number when WhatsApp gives it, so
+// the same person stays one chat). Status updates, channels and broadcast lists are left out.
+function chatOf(B: Baileys, key: any): { jid: string; isGroup: boolean } | null {
+  const jid = key?.remoteJid as string | undefined;
+  if (!jid) return null;
+  if (B.isJidGroup(jid)) return { jid, isGroup: true };
+  if (B.isJidBroadcast(jid) || B.isJidNewsletter(jid) || jid === 'status@broadcast') return null;
+  const alt = key?.remoteJidAlt as string | undefined;
+  if (B.isPnUser(jid)) return { jid, isGroup: false };
+  if (alt && B.isPnUser(alt)) return { jid: alt, isGroup: false };
+  if (B.isLidUser(jid)) return { jid, isGroup: false };
+  return null;
+}
+
+async function onMessages(B: Baileys, s: any, ev: { messages: any[]; type: string }) {
+  let personal: boolean | null = null;
+  const live = ev.type === 'notify';
+  for (const msg of ev.messages || []) {
+    if (!msg?.message) continue;
+    const chat = chatOf(B, msg.key);
+    if (!chat) continue;
+    if (!chat.isGroup) {
+      if (personal === null) personal = await personalEnabled();
+      if (!personal) continue;
+    }
+    const ex = extract(B, msg.message);
+    if (!ex) continue;
+
+    const { jid, isGroup } = chat;
+    const fromMe = !!msg.key.fromMe;
+    const senderJid = fromMe ? null : (isGroup ? senderOf(msg.key) : jid);
+    const pushName = msg.pushName ? String(msg.pushName).slice(0, 150) : null;
+    const senderName = fromMe ? 'Phone' : String(pushName || phoneOf(senderJid) || 'Unknown').slice(0, 150);
+    const quotedId = ex.ctx?.stanzaId ? String(ex.ctx.stanzaId) : null;
+    const quotedEx = ex.ctx?.quotedMessage ? extract(B, ex.ctx.quotedMessage) : null;
+    const quotedBody = quotedEx ? previewOf(quotedEx.kind, quotedEx.body) : null;
+    const at = tsOf(msg.messageTimestamp);
+    const preview = previewOf(ex.kind, ex.body);
+
+    await ensureChat(s, jid, isGroup, fromMe ? null : pushName);
+    // A reply sent from the CRM comes back here too: its id is already saved, so it is skipped
+    const rows = await pgSql<Array<{ id: number }>>`
+      INSERT INTO wa_messages (wa_message_id, group_jid, sender_jid, sender_name, from_me, kind, body,
+                               quoted_wa_id, quoted_body, status, sent_by_name, created_at)
+      VALUES (${msg.key.id || null}, ${jid}, ${senderJid}, ${senderName}, ${fromMe}, ${ex.kind}, ${ex.body},
+              ${quotedId}, ${quotedBody}, ${fromMe ? 'SENT' : 'RECEIVED'}, ${fromMe ? 'Phone' : null}, ${at}::timestamptz)
+      ON CONFLICT (group_jid, wa_message_id) WHERE wa_message_id IS NOT NULL DO NOTHING
+      RETURNING id`;
+    if (!rows.length) continue;
+
+    // older messages (history) don't replace the newest preview, and only new ones count as unread
+    await pgSql`
+      UPDATE wa_groups SET
+        last_message_preview = CASE WHEN last_message_at IS NULL OR ${at}::timestamptz >= last_message_at
+                                    THEN ${preview} ELSE last_message_preview END,
+        last_message_at = GREATEST(COALESCE(last_message_at, ${at}::timestamptz), ${at}::timestamptz),
+        unread_count = unread_count + ${live && !fromMe ? 1 : 0}, updated_at = NOW()
+      WHERE jid = ${jid}`;
+
+    // Automatic reply (WhatsApp Groups → Auto reply): only for a new group message from someone else
+    if (live && !fromMe && isGroup) {
+      const [cfg] = await pgSql<Array<{ on: boolean; text: string; enabled: boolean }>>`
+        SELECT s.auto_reply_enabled AS on, s.auto_reply_text AS text, COALESCE(g.enabled, TRUE) AS enabled
+        FROM wa_state s LEFT JOIN wa_groups g ON g.jid = ${jid} WHERE s.id = 1`;
+      if (cfg?.on && cfg.enabled && cfg.text.trim()) {
+        await pgSql`
+          INSERT INTO wa_messages (group_jid, from_me, kind, body, quoted_wa_id, quoted_body, status, auto_reply, sent_by_name)
+          VALUES (${jid}, TRUE, 'text', ${cfg.text.trim()}, ${msg.key.id || null}, ${preview}, 'QUEUED', TRUE, 'Auto reply')`;
+      }
+    }
+  }
+}
+
+// ---- Sending (the CRM's replies, one at a time) -----------------------------------------------
+async function sendNext(B: Baileys) {
+  if (!sock || !connected || Date.now() < nextSendAt) return;
+  const [m] = await pgSql<Array<{ id: number; group_jid: string; body: string; quoted_wa_id: string | null }>>`
+    SELECT id, group_jid, body, quoted_wa_id FROM wa_messages WHERE status = 'QUEUED' ORDER BY id LIMIT 1`;
+  if (!m) return;
+  nextSendAt = Date.now() + SEND_GAP_MS + Math.floor(Math.random() * SEND_JITTER_MS);
+
+  const s = sock;
+  const waId = B.generateMessageIDV2(s.user?.id);
+  // the id is saved first, so the copy WhatsApp hands back (messages.upsert) is not saved twice
+  await pgSql`UPDATE wa_messages SET status = 'SENDING', wa_message_id = ${waId}, error = NULL WHERE id = ${m.id}`;
+
+  let quoted: any;
+  if (m.quoted_wa_id) {
+    const [q] = await pgSql<Array<{ wa_message_id: string; sender_jid: string | null; from_me: boolean; body: string }>>`
+      SELECT wa_message_id, sender_jid, from_me, body FROM wa_messages
+      WHERE group_jid = ${m.group_jid} AND wa_message_id = ${m.quoted_wa_id} LIMIT 1`;
+    if (q) {
+      quoted = {
+        // participant only in a group (in a 1-on-1 chat the chat itself says who wrote it)
+        key: {
+          remoteJid: m.group_jid, id: q.wa_message_id, fromMe: q.from_me,
+          ...(q.from_me || !q.sender_jid || !m.group_jid.endsWith('@g.us') ? {} : { participant: q.sender_jid }),
+        },
+        message: { conversation: q.body || '' },
+      };
+    }
+  }
+
+  try {
+    await s.sendMessage(m.group_jid, { text: m.body }, { messageId: waId, ...(quoted ? { quoted } : {}) });
+    await pgSql`UPDATE wa_messages SET status = 'SENT', created_at = NOW() WHERE id = ${m.id}`;
+    await pgSql`UPDATE wa_groups SET last_message_at = NOW(), last_message_preview = ${previewOf('text', m.body)}, updated_at = NOW()
+                WHERE jid = ${m.group_jid}`;
+  } catch (err) {
+    await pgSql`UPDATE wa_messages SET status = 'FAILED', error = ${String((err as Error)?.message || err).slice(0, 500)} WHERE id = ${m.id}`;
+  }
+}
+
+// ---- Profile photos -----------------------------------------------------------------------------
+// One chat per turn: never asked first, then the oldest asked more than a day ago; recent chats
+// first. No photo (the person's privacy setting, or none set) is saved as NULL: the page then
+// shows the name's first letter.
+async function fetchNextAvatar() {
+  if (!sock || !connected || Date.now() < nextAvatarAt) return;
+  nextAvatarAt = Date.now() + AVATAR_GAP_MS;
+  const [c] = await pgSql<Array<{ jid: string }>>`
+    SELECT jid FROM wa_groups
+    WHERE NOT left_group AND (avatar_checked_at IS NULL OR avatar_checked_at < NOW() - INTERVAL '1 day')
+    ORDER BY (avatar_checked_at IS NULL) DESC, last_message_at DESC NULLS LAST
+    LIMIT 1`;
+  if (!c) return;
+  let url: string | null = null;
+  try {
+    url = (await sock.profilePictureUrl(c.jid, 'preview')) || null;
+  } catch { /* no photo, or hidden by the person's privacy setting */ }
+  await pgSql`UPDATE wa_groups SET avatar_url = ${url}, avatar_checked_at = NOW() WHERE jid = ${c.jid}`;
+}
+
+// Every second, on the lease holder: logout / connect requests from the page, then one reply
+// and one profile photo
+async function work() {
+  if (!isOwner || working) return;
+  working = true;
+  try {
+    const B = await loadBaileys();
+    const [st] = await pgSql<Array<{ connect_requested: boolean; logout_requested: boolean }>>`
+      SELECT connect_requested, logout_requested FROM wa_state WHERE id = 1`;
+    if (!st) return;
+    if (st.logout_requested) {
+      await doLogout();
+      return;
+    }
+    if (!sock && !starting && Date.now() >= reconnectAt && (st.connect_requested || (await hasLinkedSession()))) {
+      await startSocket();
+      return;
+    }
+    await sendNext(B);
+    await fetchNextAvatar();
+  } catch (err) {
+    warn('work loop', err);
+  } finally {
+    working = false;
+  }
+}
+
+async function leaseTick() {
+  try {
+    const rows = await pgSql`
+      UPDATE wa_state SET owner = ${OWNER}, lease_until = NOW() + INTERVAL '30 seconds'
+      WHERE id = 1 AND (owner = ${OWNER} OR owner IS NULL OR lease_until IS NULL OR lease_until < NOW())
+      RETURNING id`;
+    const nowOwner = rows.length > 0;
+    if (nowOwner && !isOwner) {
+      isOwner = true;
+      retries = 0;
+      reconnectAt = 0;
+      // a reply that was being sent when the last holder stopped: not known whether it went out
+      await pgSql`UPDATE wa_messages SET status = 'FAILED', error = 'Interrupted — check the group, then Retry if needed'
+                  WHERE status = 'SENDING'`;
+      console.log(`[WhatsApp] this process (${OWNER}) holds the connection`);
+    } else if (!nowOwner && isOwner) {
+      isOwner = false;
+      await stopSocket();
+      console.log('[WhatsApp] another process took over the connection');
+    }
+  } catch (err) {
+    warn('lease', err);
+  }
+}
+
+export function whatsappEnabled() {
+  return env.WHATSAPP_ENABLED;
+}
+
+export async function startWhatsApp() {
+  if (!env.WHATSAPP_ENABLED) return;
+  try {
+    await ensureWhatsAppTables();
+  } catch (err) {
+    warn('tables could not be created; WhatsApp stays off', err);
+    return;
+  }
+  await leaseTick();
+  leaseTimer = setInterval(() => { void leaseTick(); }, LEASE_TICK_MS);
+  workTimer = setInterval(() => { void work(); }, WORK_TICK_MS);
+  leaseTimer.unref();
+  workTimer.unref();
+}
+
+// On shutdown: close the connection and give the lease up, so another process can take over now
+export async function stopWhatsApp() {
+  if (leaseTimer) clearInterval(leaseTimer);
+  if (workTimer) clearInterval(workTimer);
+  leaseTimer = workTimer = null;
+  if (!isOwner) return;
+  isOwner = false;
+  await stopSocket();
+  await pgSql`UPDATE wa_state SET owner = NULL, lease_until = NULL WHERE id = 1 AND owner = ${OWNER}`.catch(() => undefined);
+}

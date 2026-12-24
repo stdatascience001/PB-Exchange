@@ -24,6 +24,7 @@ import { messageRoutes } from './modules/messages/message.routes.js';
 import { payrollRoutes } from './modules/payroll/payroll.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { chatAuthRoutes, chatRoutes, chatAdminRoutes, chatMediaRoutes } from './modules/chat/chat.routes.js';
+import { whatsappRoutes } from './modules/whatsapp/whatsapp.routes.js';
 
 export function createApp() {
   const app = express();
@@ -72,6 +73,8 @@ export function createApp() {
   v1.use('/chat', chatRoutes);
   v1.use('/chat-admin', chatAdminRoutes);
   v1.use('/chat-media', chatMediaRoutes);
+  // WhatsApp group inbox (Admin Reports → WhatsApp Groups)
+  v1.use('/whatsapp', whatsappRoutes);
 
   app.use(env.API_PREFIX, v1);
 

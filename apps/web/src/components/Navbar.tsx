@@ -303,6 +303,15 @@ export const Navbar: React.FC<NavbarProps> = ({
         { label: 'Leave Manage', page: 'leave-manage' },
       ],
     },
+    {
+      // A WhatsApp number linked by QR code: its groups and 1-on-1 chats (Super Admin / Developer /
+      // Admin). MANAGER / DATA ENTRY / TALLY OPERATOR menus are allow-lists, so it stays hidden for them.
+      id: 'whatsapp',
+      label: 'WhatsApp',
+      items: [
+        { label: 'WhatsApp Groups', page: 'whatsapp-groups' },
+      ],
+    },
 
   ];
 
