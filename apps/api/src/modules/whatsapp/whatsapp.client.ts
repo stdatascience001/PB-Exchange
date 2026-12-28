@@ -38,6 +38,8 @@ const SEND_JITTER_MS = 1_000;
 // Profile photos are asked for one chat at a time, 3 s apart (asking for all at once looks like a
 // bot to WhatsApp), and asked again after a day (WhatsApp's photo links stop working after a while)
 const AVATAR_GAP_MS = 3_000;
+// How often the 1-on-1 chats kept under a privacy id are merged into the person's number chat
+const MERGE_EVERY_MS = 60_000;
 
 const logger = pino({ level: process.env.WHATSAPP_LOG_LEVEL || 'silent' });
 
@@ -49,6 +51,7 @@ let retries = 0;
 let reconnectAt = 0;
 let nextSendAt = 0;
 let nextAvatarAt = 0;
+let nextMergeAt = 0;
 let working = false;
 let leaseTimer: NodeJS.Timeout | null = null;
 let workTimer: NodeJS.Timeout | null = null;
@@ -156,6 +159,8 @@ async function startSocket() {
     s.ev.on('messaging-history.set', (ev: any) => { onHistory(B, s, ev).catch((err) => warn('saving chat history failed', err)); });
     s.ev.on('contacts.upsert', (contacts: any[]) => { saveContactNames(contacts).catch(() => undefined); });
     s.ev.on('contacts.update', (contacts: any[]) => { saveContactNames(contacts).catch(() => undefined); });
+    // WhatsApp told us a privacy id's phone number: merge its chat on the next work tick
+    s.ev.on('lid-mapping.update', () => { nextMergeAt = 0; });
   } catch (err) {
     warn('could not start', err);
     sock = null;
@@ -191,6 +196,7 @@ async function onConnectionUpdate(B: Baileys, s: any, creds: any, u: any) {
       phone: phoneOf(me.id) || null, display_name: (me.name || me.verifiedName || me.notify || null),
     });
     syncGroups(s).catch((err) => warn('loading groups failed', err));
+    nextMergeAt = 0;
     return;
   }
 
@@ -350,19 +356,33 @@ const tsOf = (t: any): string => {
   return (Number.isFinite(n) && n > 0 ? new Date(n * 1000) : new Date()).toISOString();
 };
 
-// The sender's phone-number address when WhatsApp gives one (in some groups the main address is
-// a privacy id ending in @lid, and the phone number comes as the "alt" address)
-const senderOf = (key: any): string | null => {
+// A privacy id (…@lid) as the person's phone-number address, when this number knows it (WhatsApp
+// sends the pairs; Baileys keeps them with the login keys)
+async function pnOf(B: Baileys, s: any, lid: string): Promise<string | null> {
+  try {
+    const pn = await s?.signalRepository?.lidMapping?.getPNForLID(lid);
+    return pn ? B.jidNormalizedUser(pn) : null;
+  } catch {
+    return null;
+  }
+}
+
+// The sender's phone-number address when it is known (in some groups the main address is a
+// privacy id ending in @lid; the phone number comes as the "alt" address, or from the saved pairs)
+async function senderOf(B: Baileys, s: any, key: any): Promise<string | null> {
   const a = key?.participant as string | undefined;
   const b = key?.participantAlt as string | undefined;
   if (a?.endsWith('@s.whatsapp.net')) return a;
   if (b?.endsWith('@s.whatsapp.net')) return b;
-  return a || b || null;
-};
+  const lid = a || b || null;
+  if (lid && B.isLidUser(lid)) return (await pnOf(B, s, lid)) || lid;
+  return lid;
+}
 
-// The chat a message belongs to: a group, or a person (by phone number when WhatsApp gives it, so
-// the same person stays one chat). Status updates, channels and broadcast lists are left out.
-function chatOf(B: Baileys, key: any): { jid: string; isGroup: boolean } | null {
+// The chat a message belongs to: a group, or a person by phone number when it is known, so the
+// same person stays one chat (WhatsApp sends some of a person's messages under a privacy id
+// instead of the number). Status updates, channels and broadcast lists are left out.
+async function chatOf(B: Baileys, s: any, key: any): Promise<{ jid: string; isGroup: boolean } | null> {
   const jid = key?.remoteJid as string | undefined;
   if (!jid) return null;
   if (B.isJidGroup(jid)) return { jid, isGroup: true };
@@ -370,8 +390,60 @@ function chatOf(B: Baileys, key: any): { jid: string; isGroup: boolean } | null 
   const alt = key?.remoteJidAlt as string | undefined;
   if (B.isPnUser(jid)) return { jid, isGroup: false };
   if (alt && B.isPnUser(alt)) return { jid: alt, isGroup: false };
-  if (B.isLidUser(jid)) return { jid, isGroup: false };
+  if (B.isLidUser(jid)) return { jid: (await pnOf(B, s, jid)) || jid, isGroup: false };
   return null;
+}
+
+// ---- One chat per person ------------------------------------------------------------------------
+// A 1-on-1 chat saved under a privacy id (from before its phone number was known) is merged into
+// the person's number chat: its messages move over (a message both have is kept once), the
+// unread counts add up, the newest message stays the preview, and the privacy-id chat is removed.
+// Group messages whose sender was a privacy id get the number too. Uses the id ↔ number pairs
+// Baileys saved in wa_auth ('lid-mapping-<id>_reverse' → the number).
+const LID_PN = (col: string) => pgSql.unsafe(`(
+  SELECT a.value::json #>> '{}' FROM wa_auth a
+  WHERE a.id = 'lid-mapping-' || split_part(split_part(${col}, '@', 1), ':', 1) || '_reverse'
+    AND json_typeof(a.value::json) = 'string' AND (a.value::json #>> '{}') ~ '^[0-9]+$')`);
+
+async function mergeLidChats() {
+  const pairs = await pgSql<Array<{ lid: string; pn: string }>>`
+    SELECT jid AS lid, ${LID_PN('jid')} || '@s.whatsapp.net' AS pn
+    FROM wa_groups WHERE NOT is_group AND jid LIKE '%@lid' AND ${LID_PN('jid')} IS NOT NULL`;
+  for (const { lid, pn } of pairs) {
+    await pgSql.begin(async (tx: any) => {
+      await tx`DELETE FROM wa_messages l WHERE l.group_jid = ${lid} AND l.wa_message_id IS NOT NULL
+               AND EXISTS (SELECT 1 FROM wa_messages p WHERE p.group_jid = ${pn} AND p.wa_message_id = l.wa_message_id)`;
+      await tx`UPDATE wa_messages SET group_jid = ${pn} WHERE group_jid = ${lid}`;
+      await tx`
+        INSERT INTO wa_groups (jid, subject, is_group, participants, enabled, left_group, last_message_at,
+                               last_message_preview, unread_count, avatar_url, avatar_checked_at, updated_at)
+        SELECT ${pn}, CASE WHEN subject = '' OR subject = split_part(${lid}, '@', 1) THEN split_part(${pn}, '@', 1) ELSE subject END,
+               FALSE, participants, enabled, left_group, last_message_at, last_message_preview, unread_count,
+               avatar_url, avatar_checked_at, NOW()
+        FROM wa_groups WHERE jid = ${lid}
+        ON CONFLICT (jid) DO UPDATE SET
+          subject = CASE WHEN wa_groups.subject = '' OR wa_groups.subject = split_part(wa_groups.jid, '@', 1)
+                         THEN EXCLUDED.subject ELSE wa_groups.subject END,
+          enabled = wa_groups.enabled AND EXCLUDED.enabled,
+          last_message_preview = CASE WHEN wa_groups.last_message_at IS NULL
+                                        OR EXCLUDED.last_message_at > wa_groups.last_message_at
+                                      THEN EXCLUDED.last_message_preview ELSE wa_groups.last_message_preview END,
+          last_message_at = GREATEST(wa_groups.last_message_at, EXCLUDED.last_message_at),
+          unread_count = wa_groups.unread_count + EXCLUDED.unread_count,
+          avatar_url = COALESCE(wa_groups.avatar_url, EXCLUDED.avatar_url),
+          updated_at = NOW()`;
+      await tx`DELETE FROM wa_groups WHERE jid = ${lid}`;
+    });
+  }
+  if (pairs.length) console.log(`[WhatsApp] merged ${pairs.length} chat(s) kept under a privacy id into the number's chat`);
+
+  // group messages: the sender's number instead of the privacy id (and as the name when the
+  // privacy id was the only name known)
+  await pgSql`
+    UPDATE wa_messages SET
+      sender_name = CASE WHEN sender_name = split_part(sender_jid, '@', 1) THEN ${LID_PN('sender_jid')} ELSE sender_name END,
+      sender_jid = ${LID_PN('sender_jid')} || '@s.whatsapp.net'
+    WHERE sender_jid LIKE '%@lid' AND ${LID_PN('sender_jid')} IS NOT NULL`;
 }
 
 async function onMessages(B: Baileys, s: any, ev: { messages: any[]; type: string }) {
@@ -379,7 +451,7 @@ async function onMessages(B: Baileys, s: any, ev: { messages: any[]; type: strin
   const live = ev.type === 'notify';
   for (const msg of ev.messages || []) {
     if (!msg?.message) continue;
-    const chat = chatOf(B, msg.key);
+    const chat = await chatOf(B, s, msg.key);
     if (!chat) continue;
     if (!chat.isGroup) {
       if (personal === null) personal = await personalEnabled();
@@ -390,7 +462,7 @@ async function onMessages(B: Baileys, s: any, ev: { messages: any[]; type: strin
 
     const { jid, isGroup } = chat;
     const fromMe = !!msg.key.fromMe;
-    const senderJid = fromMe ? null : (isGroup ? senderOf(msg.key) : jid);
+    const senderJid = fromMe ? null : (isGroup ? await senderOf(B, s, msg.key) : jid);
     const pushName = msg.pushName ? String(msg.pushName).slice(0, 150) : null;
     const senderName = fromMe ? 'Phone' : String(pushName || phoneOf(senderJid) || 'Unknown').slice(0, 150);
     const quotedId = ex.ctx?.stanzaId ? String(ex.ctx.stanzaId) : null;
@@ -513,6 +585,10 @@ async function work() {
     }
     await sendNext(B);
     await fetchNextAvatar();
+    if (Date.now() >= nextMergeAt) {
+      nextMergeAt = Date.now() + MERGE_EVERY_MS;
+      await mergeLidChats();
+    }
   } catch (err) {
     warn('work loop', err);
   } finally {

@@ -18,6 +18,20 @@ export function assertGroupJid(jid: string): string {
   return jid;
 }
 
+// The chat to use for a jid from the page: a 1-on-1 chat kept under a privacy id (…@lid) may have
+// been merged into the person's number chat since the page loaded the list (whatsapp.client.ts →
+// mergeLidChats), and then its number chat is used
+async function chatJid(jid: string): Promise<string> {
+  assertGroupJid(jid);
+  if (!jid.endsWith('@lid')) return jid;
+  const [g] = await pgSql`SELECT 1 FROM wa_groups WHERE jid = ${jid}`;
+  if (g) return jid;
+  const [m] = await pgSql<Array<{ pn: string }>>`
+    SELECT value::json #>> '{}' AS pn FROM wa_auth
+    WHERE id = ${`lid-mapping-${jid.split('@')[0].split(':')[0]}_reverse`} AND json_typeof(value::json) = 'string'`;
+  return m?.pn && /^[0-9]+$/.test(m.pn) ? `${m.pn}@s.whatsapp.net` : jid;
+}
+
 async function ready() {
   if (!whatsappEnabled()) {
     throw new AppError('WhatsApp is turned off on the server (WHATSAPP_ENABLED=true is not set).', 400, 'WHATSAPP_DISABLED');
@@ -160,6 +174,7 @@ export const WhatsAppService = {
 
   async setGroupEnabled(jid: string, enabled: boolean) {
     await ready();
+    jid = await chatJid(jid);
     const rows = await pgSql`UPDATE wa_groups SET enabled = ${enabled}, updated_at = NOW() WHERE jid = ${assertGroupJid(jid)} RETURNING jid`;
     if (!rows.length) throw new NotFoundError('Chat not found');
     return { jid, enabled };
@@ -168,7 +183,7 @@ export const WhatsAppService = {
   // The latest 100 messages (oldest first); beforeId loads the 100 before that message
   async messages(jid: string, beforeId?: number) {
     await ready();
-    assertGroupJid(jid);
+    jid = await chatJid(jid);
     const rows = await pgSql<any[]>`
       SELECT * FROM (
         SELECT id, sender_jid, sender_name, from_me, kind, body, quoted_wa_id, quoted_body, status, error,
@@ -182,6 +197,7 @@ export const WhatsAppService = {
 
   async markRead(jid: string) {
     await ready();
+    jid = await chatJid(jid);
     await pgSql`UPDATE wa_groups SET unread_count = 0 WHERE jid = ${assertGroupJid(jid)}`;
     return { ok: true };
   },
@@ -189,7 +205,7 @@ export const WhatsAppService = {
   // A reply from the CRM: saved as QUEUED, sent by the connection within a few seconds
   async send(jid: string, user: UserSession, body: unknown) {
     await ready();
-    assertGroupJid(jid);
+    jid = await chatJid(jid);
     const p = sendSchema.safeParse(body ?? {});
     if (!p.success) throw new AppError(p.error.issues[0]?.message || 'Invalid message', 400, 'VALIDATION_ERROR');
 
