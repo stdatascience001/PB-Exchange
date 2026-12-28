@@ -13,6 +13,9 @@ import type { TransactionItem } from './TransactionListPage.js';
 interface ChatEntry { entryType: string; numberValue: string; amount: number }
 interface ChatBatch {
   id: number;
+  // 'WA-M…': sent as a WhatsApp group message (WhatsApp → WhatsApp Groups → Shift entries)
+  batchUid?: string;
+  whatsapp?: { senderName: string; phone: string; groupName: string; message: string };
   ledgerId: number;
   partyName: string;
   userName: string;
@@ -189,7 +192,7 @@ export const ChatNumbersPage: React.FC = () => {
   return (
     <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col text-slate-800 font-sans text-xs">
       <div className="bg-white border border-slate-300 rounded-md shadow-xs px-3 py-2 mb-2.5 flex flex-wrap items-center gap-2">
-        <span className="font-bold text-sm text-slate-900 mr-2">Chat Numbers</span>
+        <span className="font-bold text-sm text-slate-900 mr-2">WhatsApp Transaction</span>
         <label className="text-slate-600">Date</label>
         <input type="date" value={date} onChange={e => setDate(e.target.value)}
           className="px-2 py-1 border border-slate-300 rounded text-xs" />
@@ -247,7 +250,15 @@ export const ChatNumbersPage: React.FC = () => {
                 <tr key={b.id} className="hover:bg-slate-50 align-top">
                   <td className={`${td} text-center font-mono text-slate-500`}>{i + 1}</td>
                   <td className={`${td} whitespace-nowrap`}>{fmtTime(b.createdAt)}</td>
-                  <td className={`${td} font-bold text-slate-900 whitespace-nowrap`}>{b.partyName}</td>
+                  <td className={`${td} font-bold text-slate-900 whitespace-nowrap`}>
+                    {b.partyName}
+                    {b.batchUid?.startsWith('WA-') && (
+                      <div className="mt-1 font-normal text-[10px] text-slate-500" title={b.whatsapp?.message || ''}>
+                        <span className="inline-block px-1.5 py-px mr-1 rounded bg-[#dcfce7] text-[#0f6b4f] border border-[#bbf7d0] font-bold">WhatsApp</span>
+                        {b.whatsapp && <>{b.whatsapp.senderName}{b.whatsapp.phone ? ` · +${b.whatsapp.phone}` : ''}{b.whatsapp.groupName ? ` · ${b.whatsapp.groupName}` : ''}</>}
+                      </div>
+                    )}
+                  </td>
                   <td className={`${td} font-mono`}>{b.userName}</td>
                   <td className={`${td} whitespace-nowrap`}>{b.shiftName}</td>
                   <td className={`${td} whitespace-nowrap`}>{fmtDate(b.businessDate)}</td>
@@ -322,6 +333,9 @@ export const ChatNumbersPage: React.FC = () => {
         message={accepting && (
           <>
             <div><span className="text-slate-500">Party:</span> <b>{accepting.partyName}</b> ({accepting.userName})</div>
+            {accepting.batchUid?.startsWith('WA-') && accepting.whatsapp && (
+              <div><span className="text-slate-500">WhatsApp:</span> {accepting.whatsapp.senderName}{accepting.whatsapp.phone ? ` · +${accepting.whatsapp.phone}` : ''}{accepting.whatsapp.groupName ? ` · ${accepting.whatsapp.groupName}` : ''}</div>
+            )}
             <div><span className="text-slate-500">Shift:</span> <b>{accepting.shiftName}</b> · {fmtDate(accepting.businessDate)}</div>
             <div><span className="text-slate-500">Total:</span> <b>₹{fmtAmt(accepting.totalAmount)}</b> ({accepting.entries.length} numbers)</div>
             <div className="mt-2 text-slate-600">A slip will be created. Do you want to accept?</div>

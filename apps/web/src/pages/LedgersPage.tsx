@@ -328,7 +328,19 @@ const ROW_BATCH = 300;
 // shared by every compare instead of localeCompare building its options each time.
 const partyNameCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
-export const LedgersPage: React.FC = () => {
+// addOnly: only the Add (New Ledger) popup, opened at once — WhatsApp → New Users' "Add Party"
+// uses it so a new party is made with exactly this popup, its checks and its Save. addInitial
+// fills Ledger Name / Mobile, addInfo shows a line above the form, onAddCreated gets the party
+// just made, onAddClose runs when the popup closes. Without these props the page is unchanged.
+export interface LedgersPageProps {
+  addOnly?: boolean;
+  addInitial?: { partyName?: string; mobile?: string };
+  addInfo?: React.ReactNode;
+  onAddCreated?: (ledger: { id: number; partyName: string }) => void;
+  onAddClose?: () => void;
+}
+
+export const LedgersPage: React.FC<LedgersPageProps> = ({ addOnly = false, addInitial, addInfo, onAddCreated, onAddClose } = {}) => {
   // The page is as tall as the window leaves under the header, so the table scrolls inside its
   // own box and the filters, footer row and bottom bar always stay on screen
   const { ref: fitRef, height: fitHeight } = useFitToViewport<HTMLDivElement>(520);
@@ -571,6 +583,22 @@ export const LedgersPage: React.FC = () => {
     fetchAgents();
   }, [statusFilter]);
 
+  // addOnly: the Add popup opens at once, filled from addInitial; closing it tells the caller
+  const addOnlyOpenedRef = useRef(false);
+  useEffect(() => {
+    if (!addOnly) return;
+    if (addInitial?.partyName) setPartyName(addInitial.partyName);
+    if (addInitial?.mobile) setMobile(addInitial.mobile);
+    setShowModal(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!addOnly) return;
+    if (showModal) addOnlyOpenedRef.current = true;
+    else if (addOnlyOpenedRef.current) onAddClose?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showModal]);
+
   // Clear any leftover validation banner/highlight whenever the Add (F2) popup opens or closes.
   useEffect(() => {
     setAddFormError(null);
@@ -589,6 +617,8 @@ export const LedgersPage: React.FC = () => {
   // Keyboard shortcuts: F2 opens Add modal, F5 reloads, Escape closes
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // addOnly (the popup on another page): F2 / F5 belong to that page, not to Ledgers
+      if (addOnly && (e.key === 'F2' || e.key === 'F5')) return;
       if (e.key === 'F2') {
         e.preventDefault();
         setShowModal(true);
@@ -702,7 +732,7 @@ export const LedgersPage: React.FC = () => {
     try {
       const commNum = parseFloat(daraComm.toString()) || 0;
 
-      await apiRequest('/ledgers', {
+      const createdRes = await apiRequest<any>('/ledgers', {
         method: 'POST',
         body: JSON.stringify({
           partyName: partyName.trim().toUpperCase(),
@@ -727,9 +757,13 @@ export const LedgersPage: React.FC = () => {
         }),
       });
 
+      // addOnly: the caller gets the party just made (e.g. to link a WhatsApp number to it)
+      if (addOnly && createdRes?.data?.id) {
+        onAddCreated?.({ id: createdRes.data.id, partyName: createdRes.data.partyName || partyName.trim().toUpperCase() });
+      }
       setShowModal(false);
       resetForm();
-      fetchLedgers();
+      if (!addOnly) fetchLedgers();
     } catch (err: any) {
       alert(err.message || 'Failed to create ledger');
     }
@@ -1576,231 +1610,8 @@ export const LedgersPage: React.FC = () => {
     [ledgers, updateDetailId]
   );
 
-  return (
-    // Fills the window's height: the card stretches to it and the table box takes whatever the
-    // filters and the bottom bar leave, scrolling inside itself (both ways). On a very short
-    // window the page keeps a minimum height (520) and the page scrolls instead.
-    <div ref={fitRef} style={fitHeight ? { height: fitHeight } : undefined} className="min-h-[520px] bg-[#eaedf2] p-3 sm:p-4 flex flex-col justify-between text-slate-800 select-none">
-      {/* Outer Card */}
-      <div className="flex-1 min-h-0 flex flex-col bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden">
-        {/* Subheader Controls & Filters matching pbmax1.com */}
-        <div className="shrink-0 p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Ledger</span>
-
-            {/* Search Input */}
-            <div className="flex items-center gap-2">
-              <span className="text-slate-600 font-semibold text-xs">Search</span>
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="SEARCH PARTY..."
-                className="w-40 sm:w-56 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-blue-500 uppercase"
-              />
-            </div>
-
-            {/* Cash Agent Filter */}
-            <div className="flex items-center gap-2">
-              <span className="text-slate-600 font-semibold text-xs">Cash Agent</span>
-              <select
-                value={cashAgentFilter}
-                onChange={(e) => setCashAgentFilter(e.target.value)}
-                className="px-2 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
-              >
-                <option value="-- ALL --">-- ALL --</option>
-                <option value="Cash Agent">Cash Agent</option>
-              </select>
-            </div>
-
-            {/* Agent Filter */}
-            <div className="flex items-center gap-2">
-              <span className="text-slate-600 font-semibold text-xs">Agent</span>
-              <select
-                value={agentFilter}
-                onChange={(e) => setAgentFilter(e.target.value)}
-                className="min-w-28 px-2 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
-              >
-                <option value="-- ALL --">-- ALL --</option>
-                {agents.map((a) => (
-                  <option key={a.id} value={a.agentName}>
-                    {a.agentName}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Capping Filter */}
-            <div className="flex items-center gap-2">
-              <span className="text-slate-600 font-semibold text-xs">Capping</span>
-              <select
-                value={cappingFilter}
-                onChange={(e) => setCappingFilter(e.target.value)}
-                className="px-2 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
-              >
-                <option value="ALL">ALL</option>
-                <option value="0">0</option>
-                <option value="1000+">1000+</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Add (F2) Button */}
-          <button
-            onClick={() => {
-              resetForm();
-              setShowModal(true);
-            }}
-            className="px-5 py-1.5 bg-[#1662c6] hover:bg-[#1354ab] active:bg-[#0f4691] text-white font-bold text-xs rounded shadow-xs transition-colors flex items-center justify-center gap-1.5 shrink-0"
-          >
-            <span>Add (F2)</span>
-          </button>
-        </div>
-
-        {/* Main Ledgers Table matching pbmax1.com — scrolls inside its own box (both ways), with
-            the header row pinned at the top and the footer row at the bottom, as on live. Its
-            height follows the window (flex-1), and both scrollbars are always drawn visibly. */}
-        <div className="flex-1 min-h-[240px] overflow-auto pbmax-table-scrollbar">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="sticky top-0 z-10">
-              <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center w-12">Sr</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center w-14">Telegram</th>
-                <th className="py-2 px-3.5 border-r border-[#223b63]">Party Name</th>
-                <th className="py-2 px-3 border-r border-[#223b63] text-center">UserName</th>
-                <th className="py-2 px-3 border-r border-[#223b63]">Group</th>
-                <th className="py-2 px-3 border-r border-[#223b63]">Agent</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Dara</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Akhar</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Limit</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Vapsi | TPR</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Capping</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Risky</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Locked</th>
-                <th className="py-2 px-3.5 border-r border-[#223b63] text-center">Updated</th>
-                <th className="py-2 px-2.5 text-center w-20">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 font-sans text-xs whitespace-nowrap">
-              {filteredLedgers.length === 0 ? (
-                <tr>
-                  <td colSpan={15} className="py-8 text-center text-slate-400">
-                    No ledgers found matching your filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredLedgers.slice(0, renderedRowCount).map((l, idx) => (
-                  <LedgerRow
-                    key={l.id}
-                    l={l}
-                    idx={idx}
-                    isSelected={selectedRowId === l.id}
-                    onSelect={setSelectedRowId}
-                    onToggleLimit={onRowToggleLimit}
-                    onToggleLock={onRowToggleLock}
-                    onOpenUpdate={onRowOpenUpdate}
-                    canDelete={canDeleteParty}
-                    onDelete={onRowDelete}
-                  />
-                ))
-              )}
-            </tbody>
-
-            {/* Table Footer matching pbmax1.com */}
-            <tfoot className="sticky bottom-0 z-10">
-              <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center font-mono">
-                  {/* Real count of the parties listed (follows Search and the filters) */}
-                  {filteredLedgers.length}
-                </th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Telegram</th>
-                <th className="py-2 px-3.5 border-r border-[#223b63]">Party Name</th>
-                <th className="py-2 px-3 border-r border-[#223b63] text-center">UserName</th>
-                <th className="py-2 px-3 border-r border-[#223b63]">Group</th>
-                <th className="py-2 px-3 border-r border-[#223b63]">Agent</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Dara</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Akhar</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Limit</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Vapsi | TPR</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Capping</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Risky</th>
-                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Locked</th>
-                <th className="py-2 px-3.5 border-r border-[#223b63] text-center">Updated</th>
-                <th className="py-2 px-2.5 text-center">Action</th>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-
-        {/* Bottom Help & Status Bar matching pbmax1.com */}
-        <div className="shrink-0 p-2.5 bg-[#f8fafc] border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600">
-          <div className="text-slate-500 hover:text-slate-700 cursor-pointer">Need Help?</div>
-          {/* Also clickable; shows the reload while it runs */}
-          <button
-            type="button"
-            onClick={() => reloadLedgersRef.current()}
-            disabled={loading}
-            title="Reload Ledgers (F5)"
-            className="font-mono text-slate-500 tracking-wider hover:text-slate-800 disabled:cursor-wait"
-          >
-            {loading ? '[ ReLoading Ledgers... ]' : '[ F5 = ReLoad Ledgers ]'}
-          </button>
-          <div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-400"
-            >
-              <option value="Active">Active</option>
-              <option value="Hidden">Hidden</option>
-              <option value="Deleted">Deleted</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Party Delete confirmation (Yes / No) */}
-      {deleteTarget && (
-        <div
-          onClick={(e) => { if (e.target === e.currentTarget) setDeleteTarget(null); }}
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 z-50"
-        >
-          <div className="bg-white rounded shadow-2xl max-w-sm w-full overflow-hidden border border-slate-300 animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-[#152847] text-white px-4 py-2.5 flex items-center justify-between">
-              <h2 className="text-sm font-bold tracking-wide">Delete Party</h2>
-              <button type="button" onClick={() => setDeleteTarget(null)} className="text-white hover:text-slate-300 p-0.5">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="px-4 py-5 text-sm text-slate-700">
-              Are you sure you want to delete party{' '}
-              <span className="font-bold text-slate-900 uppercase">{deleteTarget.partyName}</span>?
-            </div>
-            <div className="px-4 pb-4 flex justify-end gap-2">
-              <button
-                type="button"
-                autoFocus
-                onClick={confirmDeleteParty}
-                disabled={deletingParty}
-                className="px-5 py-1.5 bg-[#dc2626] hover:bg-[#b91c1c] disabled:opacity-60 text-white font-bold text-xs rounded"
-              >
-                {deletingParty ? 'Deleting...' : 'Yes'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                disabled={deletingParty}
-                className="px-5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs rounded"
-              >
-                No
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Add "New User Ledger" Modal matching Screenshots 3, 4, 5 */}
-      {showModal && (
+  // The Add (New Ledger) popup — on the page, or alone in addOnly mode
+  const addModal = showModal && (
         <div {...backdropProps(() => setShowModal(false))} className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 z-50 overflow-y-auto">
           {/* Validation banner — matches the live site's "Invalid"/"Message" error popups exactly */}
           {addFormError && (
@@ -1831,6 +1642,7 @@ export const LedgersPage: React.FC = () => {
               </button>
             </div>
 
+            {addInfo && <div className="px-4 pt-3 text-xs">{addInfo}</div>}
             <form onSubmit={handleCreateLedger} onKeyDown={handleAddFormKeyDown}>
               {/* Modal Body: 2 Columns */}
               <div className="p-4 flex flex-col md:flex-row gap-4 text-xs">
@@ -2215,7 +2027,235 @@ export const LedgersPage: React.FC = () => {
             </form>
           </div>
         </div>
+      );
+
+  if (addOnly) return <>{addModal}</>;
+
+  return (
+    // Fills the window's height: the card stretches to it and the table box takes whatever the
+    // filters and the bottom bar leave, scrolling inside itself (both ways). On a very short
+    // window the page keeps a minimum height (520) and the page scrolls instead.
+    <div ref={fitRef} style={fitHeight ? { height: fitHeight } : undefined} className="min-h-[520px] bg-[#eaedf2] p-3 sm:p-4 flex flex-col justify-between text-slate-800 select-none">
+      {/* Outer Card */}
+      <div className="flex-1 min-h-0 flex flex-col bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden">
+        {/* Subheader Controls & Filters matching pbmax1.com */}
+        <div className="shrink-0 p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Ledger</span>
+
+            {/* Search Input */}
+            <div className="flex items-center gap-2">
+              <span className="text-slate-600 font-semibold text-xs">Search</span>
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="SEARCH PARTY..."
+                className="w-40 sm:w-56 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-blue-500 uppercase"
+              />
+            </div>
+
+            {/* Cash Agent Filter */}
+            <div className="flex items-center gap-2">
+              <span className="text-slate-600 font-semibold text-xs">Cash Agent</span>
+              <select
+                value={cashAgentFilter}
+                onChange={(e) => setCashAgentFilter(e.target.value)}
+                className="px-2 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
+              >
+                <option value="-- ALL --">-- ALL --</option>
+                <option value="Cash Agent">Cash Agent</option>
+              </select>
+            </div>
+
+            {/* Agent Filter */}
+            <div className="flex items-center gap-2">
+              <span className="text-slate-600 font-semibold text-xs">Agent</span>
+              <select
+                value={agentFilter}
+                onChange={(e) => setAgentFilter(e.target.value)}
+                className="min-w-28 px-2 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
+              >
+                <option value="-- ALL --">-- ALL --</option>
+                {agents.map((a) => (
+                  <option key={a.id} value={a.agentName}>
+                    {a.agentName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Capping Filter */}
+            <div className="flex items-center gap-2">
+              <span className="text-slate-600 font-semibold text-xs">Capping</span>
+              <select
+                value={cappingFilter}
+                onChange={(e) => setCappingFilter(e.target.value)}
+                className="px-2 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium focus:outline-none focus:border-blue-500"
+              >
+                <option value="ALL">ALL</option>
+                <option value="0">0</option>
+                <option value="1000+">1000+</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Add (F2) Button */}
+          <button
+            onClick={() => {
+              resetForm();
+              setShowModal(true);
+            }}
+            className="px-5 py-1.5 bg-[#1662c6] hover:bg-[#1354ab] active:bg-[#0f4691] text-white font-bold text-xs rounded shadow-xs transition-colors flex items-center justify-center gap-1.5 shrink-0"
+          >
+            <span>Add (F2)</span>
+          </button>
+        </div>
+
+        {/* Main Ledgers Table matching pbmax1.com — scrolls inside its own box (both ways), with
+            the header row pinned at the top and the footer row at the bottom, as on live. Its
+            height follows the window (flex-1), and both scrollbars are always drawn visibly. */}
+        <div className="flex-1 min-h-[240px] overflow-auto pbmax-table-scrollbar">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead className="sticky top-0 z-10">
+              <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center w-12">Sr</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center w-14">Telegram</th>
+                <th className="py-2 px-3.5 border-r border-[#223b63]">Party Name</th>
+                <th className="py-2 px-3 border-r border-[#223b63] text-center">UserName</th>
+                <th className="py-2 px-3 border-r border-[#223b63]">Group</th>
+                <th className="py-2 px-3 border-r border-[#223b63]">Agent</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Dara</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Akhar</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Limit</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Vapsi | TPR</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Capping</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Risky</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Locked</th>
+                <th className="py-2 px-3.5 border-r border-[#223b63] text-center">Updated</th>
+                <th className="py-2 px-2.5 text-center w-20">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 font-sans text-xs whitespace-nowrap">
+              {filteredLedgers.length === 0 ? (
+                <tr>
+                  <td colSpan={15} className="py-8 text-center text-slate-400">
+                    No ledgers found matching your filters.
+                  </td>
+                </tr>
+              ) : (
+                filteredLedgers.slice(0, renderedRowCount).map((l, idx) => (
+                  <LedgerRow
+                    key={l.id}
+                    l={l}
+                    idx={idx}
+                    isSelected={selectedRowId === l.id}
+                    onSelect={setSelectedRowId}
+                    onToggleLimit={onRowToggleLimit}
+                    onToggleLock={onRowToggleLock}
+                    onOpenUpdate={onRowOpenUpdate}
+                    canDelete={canDeleteParty}
+                    onDelete={onRowDelete}
+                  />
+                ))
+              )}
+            </tbody>
+
+            {/* Table Footer matching pbmax1.com */}
+            <tfoot className="sticky bottom-0 z-10">
+              <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center font-mono">
+                  {/* Real count of the parties listed (follows Search and the filters) */}
+                  {filteredLedgers.length}
+                </th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Telegram</th>
+                <th className="py-2 px-3.5 border-r border-[#223b63]">Party Name</th>
+                <th className="py-2 px-3 border-r border-[#223b63] text-center">UserName</th>
+                <th className="py-2 px-3 border-r border-[#223b63]">Group</th>
+                <th className="py-2 px-3 border-r border-[#223b63]">Agent</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Dara</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Akhar</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Limit</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Vapsi | TPR</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Capping</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Risky</th>
+                <th className="py-2 px-2.5 border-r border-[#223b63] text-center">Locked</th>
+                <th className="py-2 px-3.5 border-r border-[#223b63] text-center">Updated</th>
+                <th className="py-2 px-2.5 text-center">Action</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        {/* Bottom Help & Status Bar matching pbmax1.com */}
+        <div className="shrink-0 p-2.5 bg-[#f8fafc] border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600">
+          <div className="text-slate-500 hover:text-slate-700 cursor-pointer">Need Help?</div>
+          {/* Also clickable; shows the reload while it runs */}
+          <button
+            type="button"
+            onClick={() => reloadLedgersRef.current()}
+            disabled={loading}
+            title="Reload Ledgers (F5)"
+            className="font-mono text-slate-500 tracking-wider hover:text-slate-800 disabled:cursor-wait"
+          >
+            {loading ? '[ ReLoading Ledgers... ]' : '[ F5 = ReLoad Ledgers ]'}
+          </button>
+          <div>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-400"
+            >
+              <option value="Active">Active</option>
+              <option value="Hidden">Hidden</option>
+              <option value="Deleted">Deleted</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Party Delete confirmation (Yes / No) */}
+      {deleteTarget && (
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setDeleteTarget(null); }}
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 z-50"
+        >
+          <div className="bg-white rounded shadow-2xl max-w-sm w-full overflow-hidden border border-slate-300 animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-[#152847] text-white px-4 py-2.5 flex items-center justify-between">
+              <h2 className="text-sm font-bold tracking-wide">Delete Party</h2>
+              <button type="button" onClick={() => setDeleteTarget(null)} className="text-white hover:text-slate-300 p-0.5">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="px-4 py-5 text-sm text-slate-700">
+              Are you sure you want to delete party{' '}
+              <span className="font-bold text-slate-900 uppercase">{deleteTarget.partyName}</span>?
+            </div>
+            <div className="px-4 pb-4 flex justify-end gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={confirmDeleteParty}
+                disabled={deletingParty}
+                className="px-5 py-1.5 bg-[#dc2626] hover:bg-[#b91c1c] disabled:opacity-60 text-white font-bold text-xs rounded"
+              >
+                {deletingParty ? 'Deleting...' : 'Yes'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deletingParty}
+                className="px-5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs rounded"
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
       )}
+
+      {/* Add "New User Ledger" Modal matching Screenshots 3, 4, 5 */}
+      {addModal}
 
       {/* Ledger Update Modal (Action button) matching the pbmax1.com "Ledger Update" popup */}
       {showUpdateModal && (

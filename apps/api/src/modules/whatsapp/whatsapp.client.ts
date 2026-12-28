@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { sql as pgSql } from '@pb/database';
 import { env } from '../../config/env.js';
 import { ensureWhatsAppTables } from './whatsapp.db.js';
+import { handleEntryMessage } from './whatsapp.entries.js';
 
 // The WhatsApp connection behind Transactions → WhatsApp Groups.
 //
@@ -491,8 +492,23 @@ async function onMessages(B: Baileys, s: any, ev: { messages: any[]; type: strin
         unread_count = unread_count + ${live && !fromMe ? 1 : 0}, updated_at = NOW()
       WHERE jid = ${jid}`;
 
+    // A new group message from someone else: a shift entry ("DELHI BAZAAR / 2=10") becomes a
+    // PENDING entry for Admin approval, with its own reply (whatsapp.entries.ts)
+    let entryHandled = false;
+    if (live && !fromMe && isGroup && ex.kind === 'text') {
+      try {
+        entryHandled = await handleEntryMessage({
+          messageRowId: rows[0].id, chatJid: jid, waMessageId: msg.key.id || null, body: ex.body, preview,
+          senderJid, senderName: pushName, at,
+        });
+      } catch (err) {
+        warn('shift entry', err);
+      }
+    }
+
     // Automatic reply (WhatsApp Groups → Auto reply): only for a new group message from someone else
-    if (live && !fromMe && isGroup) {
+    // (not for a shift entry: that one got its own reply)
+    if (live && !fromMe && isGroup && !entryHandled) {
       const [cfg] = await pgSql<Array<{ on: boolean; text: string; enabled: boolean }>>`
         SELECT s.auto_reply_enabled AS on, s.auto_reply_text AS text, COALESCE(g.enabled, TRUE) AS enabled
         FROM wa_state s LEFT JOIN wa_groups g ON g.jid = ${jid} WHERE s.id = 1`;

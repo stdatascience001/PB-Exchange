@@ -69,6 +69,8 @@ import { FlashMessageManagePage } from './pages/FlashMessageManagePage.js';
 import { ChatNumbersPage } from './pages/ChatNumbersPage.js';
 import { ChatUsersPage } from './pages/ChatUsersPage.js';
 import { WhatsAppGroupsPage } from './pages/WhatsAppGroupsPage.js';
+import { WhatsAppDuplicatesPage } from './pages/WhatsAppDuplicatesPage.js';
+import { WhatsAppNewUsersPage } from './pages/WhatsAppNewUsersPage.js';
 import { StaffAttendancePage } from './pages/StaffAttendancePage.js';
 import { PayrollAttendancePage } from './pages/PayrollAttendancePage.js';
 import { SalaryRegisterPage } from './pages/SalaryRegisterPage.js';
@@ -177,10 +179,14 @@ const PATH_TO_PAGE: Record<string, string> = {
   '/msg_manage': 'message-manage',
   '/flash_msg_manage': 'flash-message-manage',
   // Chat app (apps/android-chat-app) — admin side
+  '/whatsapptransaction': 'chat-numbers',
+  // old address of the same page, still opens it
   '/chat_numbers': 'chat-numbers',
   '/chat_users': 'chat-users',
   // WhatsApp group inbox (apps/api/src/modules/whatsapp)
   '/whatsapp_groups': 'whatsapp-groups',
+  '/whatsapp_duplicates': 'whatsapp-duplicates',
+  '/whatsapp_new_users': 'whatsapp-new-users',
   '/rpt_staff_attendance': 'staff-attendance',
   // Live panel's own spelling of this page's address
   '/rpt_staff_attandance': 'staff-attendance',
@@ -251,9 +257,11 @@ const PAGE_TO_PATH: Record<string, string> = {
   'trans-after-timing': '/rpt_trans_after_timing',
   'message-manage': '/msg_manage',
   'flash-message-manage': '/flash_msg_manage',
-  'chat-numbers': '/chat_numbers',
+  'chat-numbers': '/whatsapptransaction',
   'chat-users': '/chat_users',
   'whatsapp-groups': '/whatsapp_groups',
+  'whatsapp-duplicates': '/whatsapp_duplicates',
+  'whatsapp-new-users': '/whatsapp_new_users',
   'staff-attendance': '/rpt_staff_attendance',
   'payroll-attendance-manage': '/payroll_attendance',
   'salary-register': '/payroll_salary_register',
@@ -617,6 +625,8 @@ export const App: React.FC = () => {
     'chat-numbers',
     'chat-users',
     'whatsapp-groups',
+    'whatsapp-duplicates',
+    'whatsapp-new-users',
     'staff-attendance',
     'payroll-attendance-manage',
     'salary-register',
@@ -860,6 +870,8 @@ export const App: React.FC = () => {
           {currentPage === 'chat-numbers' && <ChatNumbersPage />}
           {currentPage === 'chat-users' && <ChatUsersPage />}
           {currentPage === 'whatsapp-groups' && <WhatsAppGroupsPage />}
+          {currentPage === 'whatsapp-duplicates' && <WhatsAppDuplicatesPage />}
+          {currentPage === 'whatsapp-new-users' && <WhatsAppNewUsersPage />}
           {currentPage === 'staff-attendance' && <StaffAttendancePage />}
           {currentPage === 'payroll-attendance-manage' && <PayrollAttendancePage />}
           {currentPage === 'salary-register' && <SalaryRegisterPage />}

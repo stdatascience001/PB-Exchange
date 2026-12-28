@@ -9,6 +9,7 @@ import { loadBatches, ChatService } from './chat.service.js';
 import { publishChatEvent, pushToLedger } from './chat.events.js';
 import { onlineKey } from './chat-auth.middleware.js';
 import { forgetChatSession } from './chat-auth.middleware.js';
+import { isWhatsAppEntry, notifyWhatsAppEntry } from '../whatsapp/whatsapp.entries.js';
 
 // Super Admin / Admin side of the chat app (web: Admin Reports → Chat Numbers / Chat Users).
 //
@@ -39,7 +40,29 @@ export class ChatAdminService {
       ${shiftId ? pgSql`AND b.shift_id = ${shiftId}` : pgSql``}
       ${status ? pgSql`AND b.status = ${status}` : pgSql``}
       ${search ? pgSql`AND (l.party_name ILIKE ${'%' + search + '%'} OR l.user_name ILIKE ${'%' + search + '%'})` : pgSql``}`;
-    const rows = await loadBatches(where, 500);
+    const rows: Array<Awaited<ReturnType<typeof loadBatches>>[number] & { whatsapp?: unknown }> = await loadBatches(where, 500);
+    // Entries sent as WhatsApp group messages: who sent it, from which group, and the message
+    const waIds = rows.filter(r => isWhatsAppEntry(r.batchUid)).map(r => r.id);
+    if (waIds.length) {
+      try {
+        const wa = await pgSql<any[]>`
+          SELECT m.entry_batch_id, m.sender_name, m.sender_jid, m.body, g.subject AS group_name
+          FROM wa_messages m LEFT JOIN wa_groups g ON g.jid = m.group_jid
+          WHERE m.entry_batch_id IN ${pgSql(waIds)} AND NOT m.from_me`;
+        const byBatch = new Map(wa.map(w => [w.entry_batch_id, w]));
+        for (const r of rows) {
+          const w = byBatch.get(r.id);
+          if (w) {
+            r.whatsapp = {
+              senderName: w.sender_name || '',
+              phone: w.sender_jid ? String(w.sender_jid).split('@')[0].split(':')[0] : '',
+              groupName: w.group_name || '',
+              message: w.body || '',
+            };
+          }
+        }
+      } catch { /* WhatsApp tables not there: the rows show without it */ }
+    }
 
     const [sum] = await pgSql<any[]>`
       SELECT
@@ -136,6 +159,8 @@ export class ChatAdminService {
     }
 
     publishChatEvent({ type: 'entry', ledgerId: claimed.ledger_id, batchId, status: 'ACCEPTED' });
+    // sent as a WhatsApp group message: "✅ accepted" in the group
+    if (isWhatsAppEntry(claimed.batch_uid)) void notifyWhatsAppEntry(batchId);
     void pushToLedger(claimed.ledger_id, 'Entry accepted', `Your entry of ₹${parseFloat(claimed.total_amount)} has been accepted.`, { batchId, status: 'ACCEPTED' }, 'entry');
     const [b] = await loadBatches(pgSql`b.id = ${batchId}`, 1);
     return b;
@@ -150,13 +175,15 @@ export class ChatAdminService {
       UPDATE chat_entry_batches
       SET status = 'REJECTED', reject_reason = ${text}, action_by = ${by}, action_at = NOW(), updated_at = NOW()
       WHERE id = ${batchId} AND status = 'PENDING'
-      RETURNING ledger_id, total_amount`;
+      RETURNING ledger_id, total_amount, batch_uid`;
     if (!row) {
       const [b] = await pgSql<Array<{ status: string }>>`SELECT status FROM chat_entry_batches WHERE id = ${batchId}`;
       if (!b) throw new NotFoundError('Entry not found');
       throw new AppError(`This entry is already ${b.status.toLowerCase()}`, 409, 'ALREADY_DONE');
     }
     publishChatEvent({ type: 'entry', ledgerId: row.ledger_id, batchId, status: 'REJECTED' });
+    // sent as a WhatsApp group message: "❌ rejected" with the reason in the group
+    if (isWhatsAppEntry(row.batch_uid)) void notifyWhatsAppEntry(batchId);
     void pushToLedger(row.ledger_id, 'Entry rejected', `Your entry of ₹${parseFloat(row.total_amount)} was rejected: ${text}`, { batchId, status: 'REJECTED' }, 'entry');
     const [b] = await loadBatches(pgSql`b.id = ${batchId}`, 1);
     return b;

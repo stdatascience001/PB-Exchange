@@ -213,8 +213,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         { label: 'Declare Dara Audit', page: 'declare-dara-audit' },
         // Chat app (apps/android-chat-app): numbers sent by parties, and the chat users.
         // DATA ENTRY / TALLY OPERATOR menus are allow-lists, so these stay hidden for them.
-        { label: 'Chat Numbers', page: 'chat-numbers' },
-        { label: 'Chat Users', page: 'chat-users' },
+        // Chat Numbers / Chat Users moved to the WhatsApp menu (their pages and addresses unchanged)
+        // { label: 'Chat Numbers', page: 'chat-numbers' },
+        // { label: 'Chat Users', page: 'chat-users' },
         // Declare Trans Permission hidden from the menu (its /trans_permission address still opens it)
         // { label: 'Declare Trans Permission', page: 'trans-permission' },
       ],
@@ -319,6 +320,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       label: 'WhatsApp',
       items: [
         { label: 'WhatsApp Groups', page: 'whatsapp-groups' },
+        // WhatsApp entries go for approval here (the Chat Numbers page, moved from Transactions)
+        { label: 'WhatsApp Transaction', page: 'chat-numbers' },
+        { label: 'Duplicate Entries', page: 'whatsapp-duplicates' },
+        { label: 'New Users', page: 'whatsapp-new-users' },
+        { label: 'Chat Users', page: 'chat-users' },
       ],
     },
 

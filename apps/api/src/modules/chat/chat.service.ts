@@ -83,10 +83,12 @@ async function shiftRows(shiftId?: number): Promise<ShiftRow[]> {
     ORDER BY s.sort_order ASC, s.created_at DESC`;
 }
 
-export async function getChatShift(shiftId: number): Promise<ChatShift> {
+// now: the time to judge the entry window at (default: this moment; WhatsApp entries pass the
+// message's own time, so a message sent in time but saved a little later is not refused)
+export async function getChatShift(shiftId: number, now?: Date): Promise<ChatShift> {
   const [row] = await shiftRows(shiftId);
   if (!row) throw new NotFoundError('Shift not found');
-  return toChatShift(row);
+  return toChatShift(row, now);
 }
 
 // The number as the slip stores it: Dara 00..99 ("100" = 00), Andar / Bahar one digit 0..9

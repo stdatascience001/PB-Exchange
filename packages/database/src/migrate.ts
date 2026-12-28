@@ -750,6 +750,81 @@ export async function runMigrations() {
     -- Profile photo (WhatsApp's link to the small picture; NULL = none / hidden), asked again daily
     ALTER TABLE wa_groups ADD COLUMN IF NOT EXISTS avatar_url TEXT;
     ALTER TABLE wa_groups ADD COLUMN IF NOT EXISTS avatar_checked_at TIMESTAMPTZ;
+    -- Shift entries from group messages (whatsapp.entries.ts): a message like "DELHI BAZAAR / 2=10"
+    -- becomes a PENDING entry (chat_entry_batches, batch_uid 'WA-M<message id>') for Admin approval
+    ALTER TABLE wa_state ADD COLUMN IF NOT EXISTS entries_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+    -- the CRM's own group replies, edited on WhatsApp Groups → Settings → Auto Reply
+    ALTER TABLE wa_state ADD COLUMN IF NOT EXISTS reply_templates JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE wa_messages ADD COLUMN IF NOT EXISTS entry_batch_id INTEGER;
+    -- PENDING (an entry was made; its live status is the batch's), ERROR (no entry; entry_note says why),
+    -- DUPLICATE (same numbers and amounts as an entry already sent; no new entry) or UNREGISTERED
+    -- (the number is not a party's: waiting on WhatsApp → New Users)
+    ALTER TABLE wa_messages ADD COLUMN IF NOT EXISTS entry_status VARCHAR(12);
+    ALTER TABLE wa_messages ADD COLUMN IF NOT EXISTS entry_note TEXT;
+    CREATE INDEX IF NOT EXISTS wa_messages_entry_batch_idx ON wa_messages(entry_batch_id) WHERE entry_batch_id IS NOT NULL;
+    -- WhatsApp → Duplicate Entries: a message with the same numbers and amounts as the party's entry
+    -- already sent (same shift and day). One row per message (message_id is unique, so a resent
+    -- message adds nothing); entries = its numbers as JSON. status: DUPLICATE (new) → CONFIRMED (an
+    -- admin checked it) or CONVERTED (an admin sent it for approval as a new entry: converted_batch_id)
+    CREATE TABLE IF NOT EXISTS wa_duplicate_entries (
+      id SERIAL PRIMARY KEY,
+      message_id INTEGER NOT NULL UNIQUE,
+      ledger_id INTEGER NOT NULL,
+      shift_id INTEGER NOT NULL,
+      business_date VARCHAR(10) NOT NULL,
+      original_batch_id INTEGER NOT NULL,
+      entries JSONB NOT NULL DEFAULT '[]'::jsonb,
+      total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+      entry_count INTEGER NOT NULL DEFAULT 0,
+      status VARCHAR(12) NOT NULL DEFAULT 'DUPLICATE',
+      converted_batch_id INTEGER,
+      reviewed_by VARCHAR(100),
+      reviewed_at TIMESTAMPTZ,
+      review_note VARCHAR(255),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS wa_duplicate_entries_date_idx ON wa_duplicate_entries(business_date, status);
+    -- WhatsApp → New Users: numbers that sent a shift entry but are not a party's mobile. One row per
+    -- number (phone10 = its last 10 digits). status: NEW → LINKED (an admin linked it to its party:
+    -- ledger_id; its waiting entries were then made) or IGNORED. A LINKED number is found before the
+    -- Ledger mobiles for its next messages.
+    CREATE TABLE IF NOT EXISTS wa_new_users (
+      id SERIAL PRIMARY KEY,
+      phone VARCHAR(20) NOT NULL,
+      phone10 VARCHAR(10) NOT NULL UNIQUE,
+      sender_jid VARCHAR(128),
+      whatsapp_name VARCHAR(150),
+      last_group_jid VARCHAR(128),
+      message_count INTEGER NOT NULL DEFAULT 0,
+      status VARCHAR(10) NOT NULL DEFAULT 'NEW',
+      ledger_id INTEGER,
+      resolved_by VARCHAR(100),
+      resolved_at TIMESTAMPTZ,
+      note VARCHAR(255),
+      first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    -- Their entry messages, waiting for the number to be linked (one per message). status: WAITING →
+    -- ADDED (batch_id: pending approval on Chat Numbers), DUPLICATE, FAILED (error) or IGNORED.
+    -- open_at_message: the shift was open (Data Entry Operator timing) when the message was sent.
+    CREATE TABLE IF NOT EXISTS wa_unregistered_entries (
+      id SERIAL PRIMARY KEY,
+      message_id INTEGER NOT NULL UNIQUE,
+      new_user_id INTEGER NOT NULL,
+      shift_id INTEGER NOT NULL,
+      business_date VARCHAR(10) NOT NULL,
+      entries JSONB NOT NULL DEFAULT '[]'::jsonb,
+      total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+      entry_count INTEGER NOT NULL DEFAULT 0,
+      open_at_message BOOLEAN NOT NULL DEFAULT TRUE,
+      closed_reason VARCHAR(255),
+      status VARCHAR(10) NOT NULL DEFAULT 'WAITING',
+      batch_id INTEGER,
+      error VARCHAR(255),
+      processed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS wa_unregistered_entries_user_idx ON wa_unregistered_entries(new_user_id, id);
   `;
 
   await sql.unsafe(ddl);

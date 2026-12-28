@@ -3,7 +3,9 @@ import type { UserSession } from '@pb/types';
 import { sql as pgSql } from '@pb/database';
 import { AppError, NotFoundError } from '../../common/errors.js';
 import { ensureWhatsAppTables } from './whatsapp.db.js';
+import { ensureChatTables } from '../chat/chat.db.js';
 import { previewOf, whatsappEnabled } from './whatsapp.client.js';
+import { DEFAULT_REPLY_TEMPLATES, MAX_TEMPLATE_LENGTH, REPLY_TEMPLATE_KEYS, clearReplyTemplateCache, getReplyTemplates, type ReplyTemplateKey } from './whatsapp.templates.js';
 
 // Transactions → WhatsApp Groups: what the page reads and asks for. The page never talks to the
 // WhatsApp connection itself (whatsapp.client.ts): it reads the tables, and a request (connect,
@@ -53,6 +55,11 @@ export type WaMessageDto = {
   autoReply: boolean;
   sentByName: string | null;
   createdAt: string;
+  // A shift entry made from this message (whatsapp.entries.ts): PENDING / PROCESSING / ACCEPTED /
+  // REJECTED / CANCELLED (the entry's live status), or ERROR (no entry was made; entryNote says why)
+  entryStatus: string | null;
+  entryNote: string | null;
+  entrySlip: string | null;
 };
 
 const toMessage = (r: any): WaMessageDto => ({
@@ -69,12 +76,18 @@ const toMessage = (r: any): WaMessageDto => ({
   autoReply: r.auto_reply,
   sentByName: r.sent_by_name,
   createdAt: new Date(r.created_at).toISOString(),
+  entryStatus: r.entry_live_status || r.entry_status || null,
+  entryNote: r.entry_live_status === 'REJECTED' ? (r.entry_reject_reason || null) : (r.entry_note || null),
+  entrySlip: r.entry_slip || null,
 });
 
 const settingsSchema = z.object({
   autoReplyEnabled: z.boolean().optional(),
   autoReplyText: z.string().trim().min(1, 'Auto reply text is empty').max(500).optional(),
   personalEnabled: z.boolean().optional(),
+  entriesEnabled: z.boolean().optional(),
+  // the CRM's own group replies; an empty text goes back to the default
+  replyTemplates: z.record(z.string(), z.string().max(MAX_TEMPLATE_LENGTH, `A reply is longer than ${MAX_TEMPLATE_LENGTH} characters`)).optional(),
 });
 
 const sendSchema = z.object({
@@ -86,11 +99,12 @@ export const WhatsAppService = {
   async status() {
     if (!whatsappEnabled()) {
       return { enabled: false, status: 'DISABLED', qr: null, phone: null, displayName: null, lastError: null,
-        autoReplyEnabled: false, autoReplyText: '', personalEnabled: false, workerAlive: false };
+        autoReplyEnabled: false, autoReplyText: '', personalEnabled: false, entriesEnabled: false, workerAlive: false,
+        replyTemplates: { ...DEFAULT_REPLY_TEMPLATES }, replyTemplateDefaults: DEFAULT_REPLY_TEMPLATES };
     }
     await ensureWhatsAppTables();
     const [s] = await pgSql<any[]>`
-      SELECT status, qr, phone, display_name, last_error, auto_reply_enabled, auto_reply_text, personal_enabled,
+      SELECT status, qr, phone, display_name, last_error, auto_reply_enabled, auto_reply_text, personal_enabled, entries_enabled,
              connect_requested, logout_requested, (lease_until IS NOT NULL AND lease_until > NOW()) AS worker_alive
       FROM wa_state WHERE id = 1`;
     return {
@@ -104,6 +118,11 @@ export const WhatsAppService = {
       autoReplyText: s?.auto_reply_text ?? '',
       // 1-on-1 chats are saved and shown (off: groups only)
       personalEnabled: !!s?.personal_enabled,
+      // group messages like "DELHI BAZAAR / 2=10" become pending shift entries (whatsapp.entries.ts)
+      entriesEnabled: !!s?.entries_enabled,
+      // the CRM's own replies in the groups (edited ones, else the defaults) and the defaults
+      replyTemplates: await getReplyTemplates(),
+      replyTemplateDefaults: DEFAULT_REPLY_TEMPLATES,
       connectRequested: !!s?.connect_requested,
       logoutRequested: !!s?.logout_requested,
       // the API process holding the connection is running (renewed its lease in the last 30 s)
@@ -143,6 +162,19 @@ export const WhatsAppService = {
     if (p.data.autoReplyEnabled !== undefined) fields.auto_reply_enabled = p.data.autoReplyEnabled;
     if (p.data.autoReplyText !== undefined) fields.auto_reply_text = p.data.autoReplyText;
     if (p.data.personalEnabled !== undefined) fields.personal_enabled = p.data.personalEnabled;
+    if (p.data.entriesEnabled !== undefined) fields.entries_enabled = p.data.entriesEnabled;
+    if (p.data.replyTemplates) {
+      const [cur] = await pgSql<Array<{ t: any }>>`SELECT reply_templates AS t FROM wa_state WHERE id = 1`;
+      const next: Record<string, string> = { ...(cur?.t && typeof cur.t === 'object' ? cur.t : {}) };
+      for (const [k, v] of Object.entries(p.data.replyTemplates)) {
+        if (!(REPLY_TEMPLATE_KEYS as readonly string[]).includes(k)) continue;
+        const text = v.trim();
+        if (!text || text === DEFAULT_REPLY_TEMPLATES[k as ReplyTemplateKey]) delete next[k];
+        else next[k] = text;
+      }
+      await pgSql`UPDATE wa_state SET reply_templates = ${JSON.stringify(next)}::jsonb, updated_at = NOW() WHERE id = 1`;
+      clearReplyTemplateCache();
+    }
     if (Object.keys(fields).length) {
       await pgSql`UPDATE wa_state SET ${pgSql(fields as Record<string, any>)}, updated_at = NOW() WHERE id = 1`;
     }
@@ -184,14 +216,19 @@ export const WhatsAppService = {
   async messages(jid: string, beforeId?: number) {
     await ready();
     jid = await chatJid(jid);
+    await ensureChatTables();
     const rows = await pgSql<any[]>`
-      SELECT * FROM (
+      SELECT m.*, b.status AS entry_live_status, b.reject_reason AS entry_reject_reason, t.slip_number AS entry_slip
+      FROM (
         SELECT id, sender_jid, sender_name, from_me, kind, body, quoted_wa_id, quoted_body, status, error,
-               auto_reply, sent_by_name, created_at
+               auto_reply, sent_by_name, created_at, entry_batch_id, entry_status, entry_note
         FROM wa_messages
         WHERE group_jid = ${jid} ${beforeId ? pgSql`AND id < ${beforeId}` : pgSql``}
         ORDER BY id DESC LIMIT 100
-      ) m ORDER BY id ASC`;
+      ) m
+      LEFT JOIN chat_entry_batches b ON b.id = m.entry_batch_id
+      LEFT JOIN transactions t ON t.id = b.transaction_id
+      ORDER BY m.id ASC`;
     return rows.map(toMessage);
   },
 
