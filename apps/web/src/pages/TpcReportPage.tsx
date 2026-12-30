@@ -117,25 +117,56 @@ export const TpcReportPage: React.FC<TpcReportPageProps> = () => {
   const th = 'py-2.5 px-3 border-r border-[#223b63]';
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white">
-          <span className="font-bold text-sm text-slate-700 tracking-tight mx-4">TPC Report</span>
-          <span className="text-slate-600 font-semibold text-[11px] ml-10">From</span>
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
+        {/* Phone (below md): title, From | To, Search | Excel in a grid — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <span className="col-span-2 font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-700 tracking-tight md:mx-4">TPC Report</span>
+          <div className="md:contents flex flex-col gap-1 min-w-0 max-md:[&>div]:py-2 max-md:[&>div]:justify-center max-md:[&>div]:rounded-lg">
+          <span className="text-slate-600 font-semibold text-[11px] md:ml-10">From</span>
           <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="tpc-fromDate" separator="-" onEnterFromYear={() => focusById('tpc-toDate-dd')} />
-          <span className="text-slate-600 font-semibold text-[11px] mx-3">To</span>
+          </div>
+          <div className="md:contents flex flex-col gap-1 min-w-0 max-md:[&>div]:py-2 max-md:[&>div]:justify-center max-md:[&>div]:rounded-lg">
+          <span className="text-slate-600 font-semibold text-[11px] md:mx-3">To</span>
           <DateDMYInput value={toDate} onChange={setToDate} idPrefix="tpc-toDate" separator="-" onEnterFromYear={() => focusById('tpc-search-btn')} />
-          <button id="tpc-search-btn" type="submit" disabled={loading} className="ml-3 px-10 py-1.5 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded-xs shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+          </div>
+          <button id="tpc-search-btn" type="submit" disabled={loading} className="max-md:py-2.5 max-md:rounded-xl max-md:justify-center max-md:text-[12.5px] md:ml-3 px-10 py-1.5 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded-xs shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
             Search
             {/* Spinner while the report loads, as on live */}
             {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
           </button>
-          <button type="button" onClick={handleExportExcel} className="ml-auto px-6 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded-xs shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="max-md:py-2.5 max-md:rounded-xl max-md:text-[12.5px] md:ml-auto px-6 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded-xs shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-x-auto flex-1">
+        {/* Phone: total bar, then a card per party (party → who pays this commission, Amount, Agent) */}
+        <div className="md:hidden bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : list.length === 0 ? null : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-[11.5px] font-semibold">Parties: <span className="font-mono font-bold">{list.length}</span></span>
+              <span className="text-[11.5px] font-semibold">Total: <span className="font-mono font-extrabold text-[14px]">{fmt(grandTotal)}</span></span>
+            </div>
+            {list.map((r, idx) => (
+              <div key={`m-${r.partyName}`} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3 flex items-center gap-2">
+                <span className="h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <button type="button" onClick={() => setDetailRow(r)} title="View the parties that pay this commission"
+                    className="font-extrabold text-[13.5px] uppercase text-[#1662c6] underline text-left leading-tight break-words">{r.partyName}</button>
+                  <div className="text-[10.5px] text-slate-500 font-semibold uppercase">{r.agentName}</div>
+                </div>
+                <div className="rounded-lg px-2.5 py-1.5 bg-[#f1f4fa] text-right">
+                  <div className="text-[9.5px] text-slate-500">Amount</div>
+                  <div className="font-mono font-extrabold text-[13px] text-slate-900">{fmt(r.amount)}</div>
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

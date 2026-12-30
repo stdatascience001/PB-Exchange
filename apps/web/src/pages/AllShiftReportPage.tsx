@@ -282,14 +282,26 @@ export const AllShiftReportPage: React.FC<AllShiftReportPageProps> = ({ onNaviga
   const partyLabel = partyStatus || 'ALL PARTY';
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
+        {/* Phone (below md): Back + title, From | To, Agent | Deal, Search, Party | Mode, search text,
+            SMS | Excel — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2 border-b border-slate-200 bg-white max-md:[&_select]:w-full max-md:[&_select]:min-w-0 max-md:[&_select]:py-2 max-md:[&_select]:rounded-lg">
+          <div className="col-span-2 flex items-center gap-2 md:contents">
           <button type="button" onClick={() => onNavigate && onNavigate('dashboard')} className="p-1 text-slate-800 hover:bg-slate-100 rounded">
             <ArrowLeft className="w-4 h-4" />
           </button>
+          <span className="md:hidden font-extrabold text-[17px] text-[#152847] tracking-tight">All Shift Report</span>
+          {hasSearched && <span className="md:hidden ml-auto font-mono font-semibold text-[11px] text-slate-500">{sortedRows.length} part{sortedRows.length === 1 ? 'y' : 'ies'}</span>}
+          </div>
+          <div className="md:contents flex flex-col gap-1 min-w-0 max-md:[&>div]:py-2 max-md:[&>div]:justify-center max-md:[&>div]:rounded-lg">
+          <span className="md:hidden text-slate-600 font-semibold text-[11px]">From</span>
           <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="allshift-fromDate" separator="-" onEnterFromYear={() => focusById('allshift-toDate-dd')} />
+          </div>
+          <div className="md:contents flex flex-col gap-1 min-w-0 max-md:[&>div]:py-2 max-md:[&>div]:justify-center max-md:[&>div]:rounded-lg">
+          <span className="md:hidden text-slate-600 font-semibold text-[11px]">To</span>
           <DateDMYInput value={toDate} onChange={setToDate} idPrefix="allshift-toDate" separator="-" onEnterFromYear={() => focusById('allshift-agent')} />
+          </div>
 
           <select id="allshift-agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} onKeyDown={enterTo('allshift-deal')} className={`${select} min-w-40`}>
             <option value="">ALL AGENTS</option>
@@ -301,7 +313,7 @@ export const AllShiftReportPage: React.FC<AllShiftReportPageProps> = ({ onNaviga
             {dealOptions.map(d => <option key={d} value={d}>{d}</option>)}
           </select>
 
-          <button id="allshift-search-btn" type="submit" disabled={loading} className="px-12 py-1.5 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+          <button id="allshift-search-btn" type="submit" disabled={loading} className="max-md:col-span-2 max-md:py-2.5 max-md:rounded-xl max-md:text-[12.5px] max-md:justify-center px-12 py-1.5 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
             Search
             {/* Spinner while the report loads, as on live */}
             {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
@@ -331,18 +343,81 @@ export const AllShiftReportPage: React.FC<AllShiftReportPageProps> = ({ onNaviga
               fetchReport();
             }}
             placeholder="SEARCH"
-            className="w-48 px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-900 uppercase placeholder:text-slate-400 focus:outline-none focus:bg-[#fde68a] focus:border-amber-300"
+            className="max-md:col-span-2 max-md:w-full max-md:py-2 max-md:rounded-lg w-48 px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-900 uppercase placeholder:text-slate-400 focus:outline-none focus:bg-[#fde68a] focus:border-amber-300"
           />
 
-          <button type="button" onClick={handleSms} className="ml-auto px-7 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleSms} className="md:ml-auto max-md:py-2.5 max-md:rounded-xl px-7 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded shadow-xs transition-colors">
             SMS
           </button>
-          <button type="button" onClick={handleExportExcel} className="px-7 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="max-md:py-2.5 max-md:rounded-xl px-7 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-auto flex-1 max-h-[calc(100vh-190px)]">
+        {/* Phone: totals bar (tick all for SMS), then a card per party — Asign / SMS ticks, Feedback,
+            party → its report, every money column, Rebate / HP-Amt and DayAv open their popups */}
+        <div className="md:hidden bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-10 text-center text-slate-400 font-medium">Choose the dates, then Search.</div>
+          ) : sortedRows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No records found for this filter.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 text-[11.5px] font-semibold">
+                  <input type="checkbox" checked={allSelected} onChange={toggleSelectAll} className="h-4 w-4 cursor-pointer" /> Tick all (SMS)
+                </label>
+                <span className="text-[10.5px] text-amber-300 font-semibold">{partyLabel}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-[10.5px]">
+                <div><div className="text-white/60">Total Sale</div><div className="font-mono font-extrabold text-[13px]">{fmt(totals.totalSale)}</div></div>
+                <div><div className="text-white/60">T-Profit</div><div className="font-mono font-extrabold text-[13px]">{fmt(totals.tProfit)}</div></div>
+                <div className="text-right"><div className="text-white/60">Closing</div><div className="font-mono font-extrabold text-[13px]">{fmt(totals.closing)}</div></div>
+              </div>
+            </div>
+            {sortedRows.map((r, idx) => (
+              <div key={`m-${r.partyId}`} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <button type="button" onClick={() => setPartyReport({ partyId: r.partyId, partyName: r.partyName })}
+                      className="font-extrabold text-[13.5px] uppercase text-[#1662c6] underline text-left leading-tight break-words">{r.partyName}</button>
+                    <div className="text-[10.5px] text-slate-500 font-semibold uppercase">
+                      {r.agentName}{r.mobile ? <> · <a href={`tel:${r.mobile}`} className="font-mono text-slate-600">{r.mobile}</a></> : null}
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => handleFeedback(r)} className="shrink-0 px-2.5 py-1 rounded-lg bg-[#fef3c7] text-[#a16207] text-[10.5px] font-bold">Feedback</button>
+                </div>
+                <div className="flex items-center gap-4 mt-2 text-[11px] font-semibold text-slate-700">
+                  <label className="flex items-center gap-1.5"><input type="checkbox" checked={assigned.has(r.partyId)} onChange={() => toggleSet(setAssigned, r.partyId)} className="h-4 w-4 cursor-pointer" /> Asign</label>
+                  <label className="flex items-center gap-1.5"><input type="checkbox" checked={selected.has(r.partyId)} onChange={() => toggleSet(setSelected, r.partyId)} className="h-4 w-4 cursor-pointer" /> SMS</label>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 mt-2">
+                  {MONEY_COLS.map(c => (
+                    <div key={c.key} className={`rounded-lg px-2 py-1.5 min-w-0 ${c.tint || 'bg-[#f1f4fa]'}`}>
+                      <div className="text-[9.5px] text-slate-500">{c.label}</div>
+                      {(c.key === 'rebate' || c.key === 'hpAmt') && (r.hrRows?.length || Math.round(r[c.key]) !== 0) ? (
+                        <button type="button" onClick={() => setHrRow(r)} className="font-mono text-[11.5px] font-semibold text-[#1662c6] underline">{fmt(r[c.key])}</button>
+                      ) : (
+                        <div className="font-mono text-[11.5px] font-semibold text-slate-800">{fmt(r[c.key])}</div>
+                      )}
+                    </div>
+                  ))}
+                  <div className="rounded-lg px-2 py-1.5 min-w-0 bg-[#f0f5c4]">
+                    <div className="text-[9.5px] text-slate-500">DayAv</div>
+                    {r.dayAv > 0 ? (
+                      <button type="button" onClick={() => setDaysRow(r)} className="font-mono text-[11.5px] font-semibold text-[#1662c6] underline">{r.dayAv}</button>
+                    ) : <div className="font-mono text-[11.5px] font-semibold text-slate-800">{r.dayAv}</div>}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1 max-h-[calc(100vh-190px)]">
           <table className="min-w-max w-full text-left text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-40">
               <tr className="bg-[#152847] text-white font-bold text-[11px]">

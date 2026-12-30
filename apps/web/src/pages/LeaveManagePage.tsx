@@ -161,10 +161,14 @@ export const LeaveManagePage: React.FC = () => {
   }, [staffOptions, staffSearch]);
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
-          <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Leave Manage</span>
+        {/* Phone (below md): title + count, From | To, Search party, Search | Add (F2) in a grid — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white [&>div]:justify-center md:[&>div]:justify-start [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:rounded-lg md:[&>div]:rounded">
+          <span className="col-span-2 flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-1">
+            Leave Manage
+            <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500">{rows.length} record{rows.length === 1 ? '' : 's'}</span>
+          </span>
           <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="leave-fromDate" separator="-" />
           <DateDMYInput value={toDate} onChange={setToDate} idPrefix="leave-toDate" separator="-" />
           <input
@@ -172,21 +176,53 @@ export const LeaveManagePage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search party..."
-            className="w-44 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="col-span-2 md:col-auto w-full md:w-44 px-2.5 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
-          <button type="submit" className="px-4 py-1 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-xs rounded shadow-xs">
+          <button type="submit" className="px-4 py-2.5 md:py-1 bg-[#00897b] md:bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs">
             Search
           </button>
           <button
             type="button"
             onClick={openAddModal}
-            className="ml-auto px-5 py-1.5 bg-[#1662c6] hover:bg-[#1354ab] active:bg-[#0f4691] text-white font-bold text-xs rounded shadow-xs transition-colors"
+            className="md:ml-auto px-5 py-2.5 md:py-1.5 bg-[#1662c6] hover:bg-[#1354ab] active:bg-[#0f4691] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors"
           >
             Add (F2)
           </button>
         </form>
 
-        <div className="overflow-x-auto flex-1">
+        {/* Phone: a card per leave (date range, name, L-Type, updated, Edit / Delete) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No leave records found.</div>
+          ) : rows.map((r, idx) => (
+            <div key={r.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+              <div className="flex items-start gap-2">
+                <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.name}</div>
+                  <div className="font-mono text-[10.5px] text-slate-500">
+                    {formatDateOnly(r.leaveFrom)}{r.leaveFrom !== r.leaveTo ? ` to ${formatDateOnly(r.leaveTo)}` : ''}
+                  </div>
+                </div>
+                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10.5px] font-bold ${r.lType === 'PAID' ? 'bg-[#dcfce7] text-[#15803d]' : r.lType === 'UNPAID' ? 'bg-amber-100 text-amber-800' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>{r.lType}</span>
+              </div>
+              <div className="mt-2.5 rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                <div className="text-[9.5px] text-slate-500">Updated</div>
+                <div className="font-bold text-slate-900 uppercase text-[11px]">{r.updatedBy} <span className="font-mono font-normal text-slate-500 normal-case">· {formatTimestamp(r.updatedAt)}</span></div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80">
+                <button type="button" onClick={() => openEditModal(r)}
+                  className="py-1.5 rounded-lg bg-[#1e4fa3] active:bg-[#173f84] text-white text-[11.5px] font-bold">Edit</button>
+                <button type="button" onClick={() => handleDelete(r.id)}
+                  className="py-1.5 rounded-lg bg-[#fee2e2] active:bg-[#fecaca] text-[#b91c1c] text-[11.5px] font-bold">Delete</button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
@@ -248,7 +284,7 @@ export const LeaveManagePage: React.FC = () => {
             </div>
 
             <form onSubmit={handleSave} className="p-4 space-y-3 text-xs">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-slate-700 font-bold mb-1">Leave From</label>
                   <DateDMYInput value={leaveFrom} onChange={setLeaveFrom} idPrefix="leave-leaveFrom" separator="-" />
@@ -257,7 +293,7 @@ export const LeaveManagePage: React.FC = () => {
                   <label className="block text-slate-700 font-bold mb-1">Leave To</label>
                   <DateDMYInput value={leaveTo} onChange={setLeaveTo} idPrefix="leave-leaveTo" separator="-" />
                 </div>
-                <div className="relative">
+                <div className="relative col-span-2 md:col-span-1">
                   <label className="block text-slate-700 font-bold mb-1">Party</label>
                   <input
                     type="text"

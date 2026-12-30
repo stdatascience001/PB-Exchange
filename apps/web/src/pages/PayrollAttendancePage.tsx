@@ -125,17 +125,22 @@ export const PayrollAttendancePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 p-2.5 flex flex-wrap items-center gap-2.5">
-        <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Payroll Attendance</span>
-        <form onSubmit={handleSearch} className="flex items-center gap-2.5">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
+      {/* Phone (below md): title + count, Month | Year (label above), Search, Create Attendance — same fields and ids */}
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 p-3 md:p-2.5 flex flex-col md:flex-row md:flex-wrap md:items-center gap-2.5">
+        <span className="flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-1">
+          Payroll Attendance
+          {hasSearched && !loading && <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500">{rows.length} staff</span>}
+        </span>
+        <span className="md:hidden -mb-1.5 text-[11px] font-semibold text-slate-600">Month</span>
+        <form onSubmit={handleSearch} className="grid grid-cols-2 md:flex items-center gap-2.5 [&_select]:py-2 md:[&_select]:py-1 [&_select]:rounded-lg md:[&_select]:rounded">
           <select id="payatt-month" value={month} onChange={(e) => setMonth(e.target.value)} onKeyDown={enterTo('payatt-year')} className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
             {CALENDAR_MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
           </select>
           <select id="payatt-year" value={year} onChange={(e) => setYear(parseInt(e.target.value, 10))} onKeyDown={enterTo('payatt-search-btn')} className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
             {Array.from({ length: 8 }, (_, i) => now.getFullYear() - i).map(y => <option key={y} value={y}>{y}</option>)}
           </select>
-          <button id="payatt-search-btn" type="submit" disabled={loading} className="px-4 py-1 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-xs rounded shadow-xs focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+          <button id="payatt-search-btn" type="submit" disabled={loading} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
             Search
             {/* Spinner while the list loads, as on live */}
             {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
@@ -145,14 +150,73 @@ export const PayrollAttendancePage: React.FC = () => {
           type="button"
           onClick={handleCreateAttendance}
           disabled={creating}
-          className="ml-auto px-4 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded shadow-xs disabled:opacity-50"
+          className="md:ml-auto px-4 py-2.5 md:py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs disabled:opacity-50"
         >
           {creating ? 'Creating...' : 'Create Attendance'}
         </button>
       </div>
 
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col">
-        <div className="overflow-auto flex-1">
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col">
+        {/* Phone: totals bar + a card per staff — Present / Pay Leave stay editable (same edits) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Pick the month and tap Search.</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 px-4 text-center text-slate-400 font-medium">No attendance for this month yet. Click Create Attendance.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2 flex items-center justify-between text-[11.5px] font-semibold">
+              <span>Staff: <span className="font-mono font-bold">{rows.length}</span></span>
+              <span>T-Count: <span className="font-mono font-extrabold text-[14px]">{fmt(rows.reduce((t, r) => t + (r.tCount || 0), 0))}</span></span>
+            </div>
+            {rows.map((r, idx) => (
+              <div key={r.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.name} <span className="text-slate-400 font-bold">|</span> {r.username}</div>
+                    <div className="text-[10.5px] text-slate-500 font-mono">
+                      {r.mobile ? <a href={`tel:${r.mobile}`} className="text-[#1e4fa3]">{r.mobile}</a> : '-'} · {r.month}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[9.5px] text-slate-500">T-Count</div>
+                    <div className="font-mono font-extrabold text-[15px] text-slate-900">{fmt(r.tCount)}</div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                    <div className="text-[9.5px] text-slate-500">T-Days</div>
+                    <div className="font-mono font-bold text-[14px] text-slate-800 mt-0.5">{r.tDays}</div>
+                  </div>
+                  <label className="rounded-lg px-2 py-1.5 bg-[#ecfdf5] border border-emerald-100">
+                    <span className="block text-[9.5px] text-emerald-700 font-semibold">Present</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      value={edits[r.id]?.present ?? r.present}
+                      onChange={(e) => setEdits(prev => ({ ...prev, [r.id]: { ...prev[r.id], present: parseInt(e.target.value, 10) || 0, payLeave: prev[r.id]?.payLeave ?? r.payLeave } }))}
+                      className="mt-0.5 w-full px-2 py-1.5 bg-white border border-slate-300 rounded-md text-[13px] font-mono font-bold text-right focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                    />
+                  </label>
+                  <label className="rounded-lg px-2 py-1.5 bg-[#eff6ff] border border-blue-100">
+                    <span className="block text-[9.5px] text-blue-700 font-semibold">Pay Leave</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      value={edits[r.id]?.payLeave ?? r.payLeave}
+                      onChange={(e) => setEdits(prev => ({ ...prev, [r.id]: { present: prev[r.id]?.present ?? r.present, payLeave: parseInt(e.target.value, 10) || 0 } }))}
+                      className="mt-0.5 w-full px-2 py-1.5 bg-white border border-slate-300 rounded-md text-[13px] font-mono font-bold text-right focus:outline-none focus:ring-2 focus:ring-blue-200"
+                    />
+                  </label>
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap sticky top-0 z-10">
@@ -205,7 +269,7 @@ export const PayrollAttendancePage: React.FC = () => {
           </table>
         </div>
 
-        <div className="border-t border-slate-300 p-2.5 flex justify-end gap-3 bg-white">
+        <div className="border-t border-slate-300 p-2.5 grid grid-cols-2 md:flex md:justify-end gap-2 md:gap-3 bg-white [&>button]:py-2.5 md:[&>button]:py-2 [&>button]:rounded-xl md:[&>button]:rounded">
           <button
             type="button"
             onClick={handleUpdateAttendance}

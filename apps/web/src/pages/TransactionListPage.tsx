@@ -4,7 +4,7 @@ import { apiRequest } from '../api/client.js';
 import { toast } from 'react-toastify';
 import { displayNumber, harufOf } from '../utils/entryDisplay.js';
 import { isOwnDataOnlyRole } from '../config/roleAccess.js';
-import { X, Search as SearchIcon, Eye, Copy, Trash2, Plus, Edit } from 'lucide-react';
+import { X, Search as SearchIcon, Eye, Copy, Trash2, Plus, Edit, PlusCircle, CheckCircle2, LayoutGrid } from 'lucide-react';
 import { CopyTransactionsModal } from '../components/CopyTransactionsModal.js';
 import { HplJantriModal } from '../components/HplJantriModal.js';
 import { onTransactionsChanged } from '../utils/txSync.js';
@@ -102,6 +102,16 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
   // "-- ALL STAFF --" shows only for DEVELOPER / SUPER ADMIN / ADMIN; every other role has it
   // hidden (left on all staff, so their list is unchanged)
   const showStaffFilter = !ownDataOnly && ['DEVELOPER', 'SUPER ADMIN', 'ADMIN'].includes(user?.roleName || '');
+  // Phone (below 768 px): filters stacked, a card per slip (its numbers open inside the chosen card)
+  // and the bottom buttons in a grid — the same handlers; the desktop layout is unchanged
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const on = () => setIsPhone(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   const [selectedStaff, setSelectedStaff] = useState('');
   // Staff filter as of the last Search (F5) / reload — rows are narrowed to slips that staff
   // member added. The dropdown alone doesn't filter until Search is pressed.
@@ -788,12 +798,109 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
   return (
     <div
       ref={pageRef}
-      style={pageHeight ? { height: pageHeight, maxHeight: pageHeight } : undefined}
-      className="h-[calc(100vh-82px)] max-h-[calc(100vh-82px)] min-h-[520px] bg-[#eaedf2] p-2 sm:p-2.5 flex flex-col justify-between text-slate-800 select-none font-sans text-xs overflow-hidden"
+      style={pageHeight && !isPhone ? { height: pageHeight, maxHeight: pageHeight } : undefined}
+      className={isPhone
+        ? 'min-h-full bg-[#eef1f6] p-0 flex flex-col text-slate-800 select-none font-sans text-xs'
+        : 'h-[calc(100vh-82px)] max-h-[calc(100vh-82px)] min-h-[520px] bg-[#eaedf2] p-2 sm:p-2.5 flex flex-col justify-between text-slate-800 select-none font-sans text-xs overflow-hidden'}
     >
       {/* Outer Card matching pbmax1.com Screenshot 1 & 2 */}
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1 min-h-0">
-        {/* Subheader Filter Bar matching Screenshot 1 */}
+      <div className={isPhone ? 'flex flex-col' : 'bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1 min-h-0'}>
+        {isPhone ? (
+          /* Phone header card: title + Active/Deleted pill, Shift | Date, Search Party (Enter or the
+             search button = Search (F5)), Staff | Type, then Add (F2) and Jantri (F3) */
+          <form onSubmit={handleSearchSubmit} className="m-2 mb-0 p-3 flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center gap-2">
+              <span className="font-extrabold text-[17px] text-[#152847] tracking-tight">Live Transactions</span>
+              <button type="button" title="Tap: show Active / Deleted slips"
+                onClick={() => setListMode(listMode === 'ACTIVE' ? 'DELETED' : 'ACTIVE')}
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${listMode === 'ACTIVE' ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>
+                {listMode === 'ACTIVE' ? 'Active' : 'Deleted'}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1 min-w-0">
+                <span className="text-[11px] font-semibold text-slate-600">Shift</span>
+                <select
+                  value={selectedShiftId}
+                  id="txlist-shift"
+                  onChange={(e) => setSelectedShiftId(e.target.value)}
+                  className="w-full min-w-0 px-2.5 py-2 bg-[#f1f4fa] border border-slate-200 rounded-lg text-[12px] font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-blue-200"
+                >
+                  <option value="">-- CHOOSE SHIFT --</option>
+                  {shifts.filter(s => s.isActive !== false && !s.declaredNumber).map(s => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                  {shifts.length === 0 && <option value="3">FARIDABAD</option>}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 min-w-0">
+                <span className="text-[11px] font-semibold text-slate-600">Date</span>
+                <span title="Shift date (read-only)" className="px-2.5 py-2 rounded-lg bg-[#f1f4fa] border border-slate-200 font-mono text-[12px] font-semibold text-slate-700 whitespace-nowrap">
+                  {dd} / {mm} / {yyyy}
+                </span>
+              </label>
+            </div>
+            <div className="relative">
+              <SearchIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+              <input
+                id="txlist-search-party"
+                type="text"
+                value={searchParty}
+                onChange={(e) => setSearchParty(e.target.value)}
+                placeholder="SEARCH PARTY..."
+                className="w-full pl-9 pr-24 py-2.5 bg-[#f1f4fa] border border-slate-200 rounded-xl text-[12.5px] font-semibold text-slate-900 uppercase placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400"
+              />
+              <button type="submit" title="Search (F5)"
+                className="absolute right-1 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-lg bg-[#00897b] active:bg-[#00695c] text-white font-bold text-[11px]">Search</button>
+            </div>
+            {(showStaffFilter || !ownDataOnly) && (
+              <div className="grid grid-cols-2 gap-2">
+                {showStaffFilter && (
+                  <label className={`flex flex-col gap-1 min-w-0 ${ownDataOnly ? 'col-span-2' : ''}`}>
+                    <span className="text-[11px] font-semibold text-slate-600">Staff</span>
+                    <select
+                      id="txlist-staff"
+                      value={selectedStaff}
+                      onChange={(e) => { setSelectedStaff(e.target.value); setAppliedStaff(e.target.value); }}
+                      className="w-full px-2.5 py-2 bg-[#f1f4fa] border border-slate-200 rounded-lg text-[11.5px] font-semibold text-slate-800 focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="">-- ALL STAFF --</option>
+                      {staffOptions.map(name => (<option key={name} value={name}>{name}</option>))}
+                      {selectedStaff && !staffOptions.includes(selectedStaff) && (<option value={selectedStaff}>{selectedStaff}</option>)}
+                    </select>
+                  </label>
+                )}
+                {!ownDataOnly && (
+                  <label className={`flex flex-col gap-1 min-w-0 ${showStaffFilter ? '' : 'col-span-2'}`}>
+                    <span className="text-[11px] font-semibold text-slate-600">Type</span>
+                    <select
+                      id="txlist-status"
+                      value={selectedStatus}
+                      onChange={(e) => setSelectedStatus(e.target.value)}
+                      className="w-full px-2.5 py-2 bg-[#f1f4fa] border border-slate-200 rounded-lg text-[11.5px] font-semibold text-slate-800 focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="ALL">ALL</option>
+                      <option value="MISTAKE">MISTAKE</option>
+                      <option value="ACTIVE">ACTIVE</option>
+                      <option value="VOIDED">VOIDED</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" id="txlist-add-btn" onClick={() => handleOpenAddSlipPage()}
+                className="py-2.5 rounded-xl bg-gradient-to-b from-[#1f6fd6] to-[#1352ad] text-white font-bold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm">
+                <PlusCircle className="w-4 h-4" /> Add (F2)
+              </button>
+              <button type="button" onClick={() => handleOpenJantriView()}
+                className="py-2.5 rounded-xl bg-[#dbe6fb] active:bg-[#c7d7f5] text-[#1e3a8a] font-bold text-[12.5px] flex items-center justify-center gap-1.5">
+                <LayoutGrid className="w-4 h-4" /> Jantri (F3)
+              </button>
+            </div>
+          </form>
+        ) : (
+        /* Subheader Filter Bar matching Screenshot 1 */
         <form onSubmit={handleSearchSubmit} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white flex-shrink-0">
           <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">
             Live Transactions
@@ -940,9 +1047,100 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
           </select>
           )}
         </form>
+        )}
+
+        {/* Phone: summary bar, then one card per slip — tap = select it; View opens its Jantri;
+            Copy / Edit / Delete as on the table rows */}
+        {isPhone && (
+          <div className="p-2 flex flex-col gap-2">
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-[11.5px] font-semibold">Entries: <span className="font-mono font-bold">{visibleList.length}</span></span>
+              <span className="text-[11.5px] font-semibold">Total Amount: <span className="font-mono font-extrabold text-[15px] ml-1">{Math.round(totalSum).toLocaleString('en-IN')}</span></span>
+            </div>
+            {loading ? (
+              <div className="py-12 text-center text-slate-400 font-medium">Loading live transactions...</div>
+            ) : visibleList.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 font-medium">No live transactions recorded for this filter.</div>
+            ) : visibleList.map((tx, idx) => {
+              const isSelected = selectedTx?.id === tx.id;
+              const edited = tx.isEdited || tx.mistakeEdited || tx.status === 'VOIDED';
+              return (
+                <div key={tx.id} onClick={() => handleViewTransaction(tx)}
+                  className={`rounded-2xl border shadow-sm p-3 cursor-pointer ${
+                    tx.status === 'VOIDED' ? 'bg-[#fff1f2] border-[#fecdd3]' : isSelected ? 'bg-[#f5f8ff] border-[#93c5fd]' : 'bg-white border-slate-200'}`}>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-[18px] h-[18px] text-white fill-[#1e4fa3] shrink-0" />
+                    <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                    <div className={`flex-1 min-w-0 font-extrabold text-[14px] uppercase tracking-tight leading-tight ${tx.auditStatus === 'MISTAKE' ? 'text-red-600' : 'text-slate-900'}`}>
+                      {tx.partyName}
+                      {tx.auditStatus === 'MISTAKE' && (
+                        <span title={tx.mistakeRemark || 'Mistake'} className="ml-1.5 inline-block px-1.5 py-0.5 bg-[#dc2626] text-white text-[9px] font-bold normal-case tracking-normal rounded align-middle">Mistake</span>
+                      )}
+                    </div>
+                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#dbe6fb] text-[#1e3a8a] text-[10.5px] font-bold">U/J: {tx.ujType || 'U'}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                    <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">Rate</div>
+                      <div className="font-mono text-[10.5px] text-slate-800 break-all leading-tight">{tx.rateStr || '90/10-9/10'}</div>
+                    </div>
+                    <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">Amount</div>
+                      <div className="font-mono font-extrabold text-[13px] text-[#1e3a8a]">{Math.round(Math.abs(tx.totalAmount)).toLocaleString('en-IN')}</div>
+                    </div>
+                    <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">Added</div>
+                      <div className="font-mono text-[10px] text-slate-800 leading-tight">{formatTimestamp(tx.createdAt)}</div>
+                      <div className="text-[9px] font-bold text-slate-500 uppercase truncate">{tx.addedBy || 'SYSTEM'}</div>
+                    </div>
+                  </div>
+                  <div className={`mt-2 font-mono text-[10.5px] ${edited ? 'text-red-600' : 'text-slate-600'}`}>
+                    Updated: <span className="font-bold uppercase">{tx.updatedBy || 'SYSTEM'}</span> · {formatTimestamp(tx.updatedAt)}
+                  </div>
+                  <div className="mt-2.5 pt-2.5 border-t border-slate-200/80">
+                    {tx.status === 'VOIDED' ? (
+                      <div className="text-right text-[11px] font-semibold text-red-600">(Deleted)</div>
+                    ) : (
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <button type="button" onClick={(e) => { e.stopPropagation(); openCopyPopup(tx); }}
+                          className="py-1.5 rounded-lg bg-[#dbe6fb] active:bg-[#c7d7f5] text-[#1e3a8a] text-[11px] font-bold">Copy</button>
+                        {/* phone: View selects the slip and opens its numbers in the Jantri popup */}
+                        <button type="button" onClick={(e) => { e.stopPropagation(); handleOpenJantriView(tx); }}
+                          className="py-1.5 rounded-lg bg-[#1e3a8a] active:bg-[#172f70] text-white text-[11px] font-bold">View</button>
+                        {!(ownDataOnly && tx.adminLocked) && (<>
+                          <button type="button" onClick={(e) => { e.stopPropagation(); window.open(`/transaction_edit/${tx.shiftId}/${tx.id}`, '_blank'); }}
+                            className="py-1.5 rounded-lg bg-[#eef0f4] active:bg-[#e2e6ec] text-slate-800 text-[11px] font-bold">Edit</button>
+                          <button type="button" onClick={(e) => { e.stopPropagation(); handleDeleteSlip(tx); }}
+                            className="py-1.5 rounded-lg bg-[#fee2e2] active:bg-[#fecaca] text-[#b91c1c] text-[11px] font-bold">Delete</button>
+                        </>)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Quick Jantri & Tools (the desktop bottom bar's other buttons) */}
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-3">
+              <div className="text-[10.5px] font-bold text-slate-600 tracking-wide mb-2">QUICK JANTRI &amp; TOOLS</div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => (selectedShiftId ? setShowKwadaModal(true) : shiftNotChosenToast())}
+                  className="px-3 py-2 rounded-lg bg-[#d1fae5] active:bg-[#a7f3d0] text-[#065f46] text-[11.5px] font-bold">Kwada Trans</button>
+                <button type="button" onClick={() => (selectedShiftId ? setShowAbsPartyModal(true) : shiftNotChosenToast())}
+                  className="px-3 py-2 rounded-lg bg-[#d1fae5] active:bg-[#a7f3d0] text-[#065f46] text-[11.5px] font-bold">Abs Party</button>
+                <button type="button" onClick={() => (selectedShiftId ? setShowDistributorModal(true) : shiftNotChosenToast())}
+                  className="px-3 py-2 rounded-lg bg-[#dbe6fb] active:bg-[#c7d7f5] text-[#1e3a8a] text-[11.5px] font-bold">Jantri Distributor (F4)</button>
+                <button type="button" onClick={() => (selectedShiftId ? setShowHPLModal(true) : shiftNotChosenToast())}
+                  className="px-3 py-2 rounded-lg bg-[#dbe6fb] active:bg-[#c7d7f5] text-[#1e3a8a] text-[11.5px] font-bold">HPL-Jantri</button>
+                <button type="button" onClick={() => (selectedShiftId ? setShowMainJantri(true) : shiftNotChosenToast())}
+                  className="px-3 py-2 rounded-lg bg-[#dbe6fb] active:bg-[#c7d7f5] text-[#1e3a8a] text-[11.5px] font-bold">Main Jantri (F7)</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Dual-Pane Section: Left 9-Column Table with Vertical Scrollbar, Right Party Numbers Panel */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden border-b border-slate-300">
+        <div className={`${isPhone ? 'hidden' : 'flex'} flex-1 min-h-0 flex-col lg:flex-row overflow-hidden border-b border-slate-300`}>
           {/* LEFT: Main 9-Column Table Container with Prominent Vertical Scrollbar */}
           <div className="flex-1 min-h-0 overflow-y-scroll overflow-x-auto border-r border-slate-300 relative pbmax-table-scrollbar">
             <table className="w-full text-left text-xs border-separate border-spacing-0">
@@ -1163,7 +1361,9 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
         </div>
 
         {/* Bottom Action Bar matching Screenshot 1 & 2 */}
-        <div className="p-2 sm:p-2.5 bg-[#eaedf2] flex flex-wrap items-center justify-between gap-2 border-t border-slate-300 flex-shrink-0">
+        {/* (on phone these buttons sit in the header card and the Quick Jantri & Tools card) */}
+        {!isPhone && (
+        <div className={'p-2 sm:p-2.5 bg-[#eaedf2] flex flex-wrap items-center justify-between gap-2 border-t border-slate-300 flex-shrink-0'}>
           {/* Left Buttons */}
           <div className="flex items-center gap-2">
             <button
@@ -1230,6 +1430,7 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
             </select>
           </div>
         </div>
+        )}
       </div>
 
       {/* Modal 1: Add Slip Modal (F2) */}
@@ -1474,13 +1675,13 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
                           return (
                             <td
                               key={num}
-                              className="relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-1 sm:px-1.5 align-middle"
+                              className="relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-0.5 sm:px-1.5 align-top sm:align-middle"
                             >
-                              <span className="absolute top-0.5 left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
+                              <span className="block w-fit mt-0.5 sm:mt-0 sm:absolute sm:top-0.5 sm:left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
                                 {num}
                               </span>
                               {amt > 0 ? (
-                                <span className="font-bold text-xs sm:text-[13px] text-slate-900 font-mono">
+                                <span className="block sm:inline leading-tight font-bold text-[11px] sm:text-[13px] text-slate-900 font-mono">
                                   {amt.toLocaleString('en-IN')}
                                 </span>
                               ) : null}
@@ -1520,13 +1721,13 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
                       return (
                         <td
                           key={badgeLabel}
-                          className="relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-1 sm:px-1.5 align-middle"
+                          className="relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-0.5 sm:px-1.5 align-top sm:align-middle"
                         >
-                          <span className="absolute top-0.5 left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
+                          <span className="block w-fit mt-0.5 sm:mt-0 sm:absolute sm:top-0.5 sm:left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
                             {badgeLabel}
                           </span>
                           {bAmt > 0 ? (
-                            <span className="font-bold text-xs sm:text-[13px] text-slate-900 font-mono">
+                            <span className="block sm:inline leading-tight font-bold text-[11px] sm:text-[13px] text-slate-900 font-mono">
                               {bAmt.toLocaleString('en-IN')}
                             </span>
                           ) : null}
@@ -1548,13 +1749,13 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
                       return (
                         <td
                           key={badgeLabel}
-                          className="relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-1 sm:px-1.5 align-middle"
+                          className="relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-0.5 sm:px-1.5 align-top sm:align-middle"
                         >
-                          <span className="absolute top-0.5 left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
+                          <span className="block w-fit mt-0.5 sm:mt-0 sm:absolute sm:top-0.5 sm:left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
                             {badgeLabel}
                           </span>
                           {aAmt > 0 ? (
-                            <span className="font-bold text-xs sm:text-[13px] text-slate-900 font-mono">
+                            <span className="block sm:inline leading-tight font-bold text-[11px] sm:text-[13px] text-slate-900 font-mono">
                               {aAmt.toLocaleString('en-IN')}
                             </span>
                           ) : null}
@@ -1574,7 +1775,7 @@ export const TransactionListPage: React.FC<TransactionListPageProps> = ({ shifts
                         -
                       </td>
                     ))}
-                    <td className="py-1.5 sm:py-2 text-center border border-[#2b446f] font-bold whitespace-nowrap">
+                    <td className="py-1 sm:py-2 text-center border border-[#2b446f] font-bold text-[8.5px] sm:text-[13px] leading-tight whitespace-normal sm:whitespace-nowrap">
                       Grand Total
                     </td>
                     <td className="py-1.5 sm:py-2 text-center border border-[#2b446f] font-mono font-bold">

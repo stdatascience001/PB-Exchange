@@ -160,44 +160,101 @@ export const ProductivityAuditPage: React.FC<ProductivityAuditPageProps> = ({ sh
   };
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {onNavigate && (
-              <button type="button" onClick={() => onNavigate('dashboard')} className="p-1 text-slate-800 hover:bg-slate-100 rounded">
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-            )}
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">Productivity Audit</span>
-            <span className="text-slate-600 font-medium">From</span>
+        {/* Phone (below md): Back + title + count, From | To (labels above), Shift, Search, Excel —
+            same fields, ids and Enter flow */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="col-span-2 grid grid-cols-2 gap-x-2.5 gap-y-1 md:flex md:flex-wrap md:items-center md:gap-2.5 [&>div]:justify-center md:[&>div]:justify-start [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:rounded-lg md:[&>div]:rounded">
+            <div className="col-span-2 !py-0 !justify-start flex items-center gap-2 mb-1.5 md:mb-0 md:contents">
+              {onNavigate && (
+                <button type="button" onClick={() => onNavigate('dashboard')} className="p-1 text-slate-800 hover:bg-slate-100 rounded">
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+              )}
+              <span className="font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2">Productivity Audit</span>
+              {hasSearched && !loading && <span className="md:hidden ml-auto font-mono font-semibold text-[11px] text-slate-500">{rows.length} staff</span>}
+            </div>
+            <span className="row-start-2 md:row-auto text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">From</span>
             <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="prodaudit-fromDate" separator="-" onEnterFromYear={() => focusById('prodaudit-toDate-dd')} />
-            <span className="text-slate-600 font-medium">To</span>
+            <span className="row-start-2 col-start-2 md:row-auto md:col-auto text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">To</span>
             <DateDMYInput value={toDate} onChange={setToDate} idPrefix="prodaudit-toDate" separator="-" onEnterFromYear={() => focusById('prodaudit-shift')} />
-            <span className="text-slate-600 font-medium">Shift</span>
+            <span className="col-span-2 mt-1.5 md:mt-0 text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Shift</span>
             <select
               id="prodaudit-shift"
               value={shiftId}
               onChange={(e) => setShiftId(e.target.value)}
               onKeyDown={enterTo('prodaudit-search-btn')}
-              className="px-3 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 cursor-pointer min-w-32 shadow-xs"
+              className="col-span-2 px-3 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 cursor-pointer md:min-w-32 shadow-xs"
             >
               <option value="">ALL</option>
               {/* only the Active shifts (Master → Shift: Active), as the other shift pickers */}
               {shifts.filter(s => s.isActive !== false).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-            <button id="prodaudit-search-btn" type="submit" disabled={loading} className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+            <button id="prodaudit-search-btn" type="submit" disabled={loading} className="col-span-2 mt-1.5 md:mt-0 px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
               Search
               {/* Spinner while the report loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-auto flex-1 max-h-[calc(100vh-190px)]">
+        {/* Phone: totals bar, then a card per auditor — the name opens their verdicts popup */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Pick the dates and tap Search.</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No records found for this filter.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-semibold">
+              <span>Staff: <span className="font-mono font-bold">{rows.length}</span></span>
+              <span>Valid: <span className="font-mono font-bold text-emerald-300">{fmt(rows.reduce((t, r) => t + (r.valid || 0), 0))}</span></span>
+              <span>Mistake: <span className="font-mono font-bold text-red-300">{fmt(rows.reduce((t, r) => t + (r.mistake || 0), 0))}</span></span>
+              <span>T-Amount: <span className="font-mono font-extrabold text-[13px]">{fmt(rows.reduce((t, r) => t + (r.tAmount || 0), 0))}</span></span>
+            </div>
+            {rows.map((r, idx) => (
+              <div key={r.staffId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <button type="button" onClick={() => openDetail(r)} title="Show this auditor's Valid / Mistake list"
+                      className="text-left font-extrabold text-[13.5px] text-[#1e4fa3] uppercase leading-tight underline decoration-dotted underline-offset-2">{r.name}</button>
+                    <div className="text-[10.5px] text-slate-500 uppercase">
+                      {r.role}{r.username ? <> · <span className="font-bold text-slate-700">{r.username}</span></> : null}
+                    </div>
+                    {(r.mobile || r.address) && (
+                      <div className="text-[10.5px] text-slate-500">
+                        {r.mobile && <a href={`tel:${r.mobile}`} className="font-mono text-slate-700">{r.mobile}</a>}
+                        {r.mobile && r.address ? ' · ' : ''}<span className="uppercase">{r.address}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[9.5px] text-slate-500">T-Amount</div>
+                    <div className="font-mono font-extrabold text-[15px] text-slate-900">{fmt(r.tAmount)}</div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5 mt-2.5 text-center">
+                  {([['T-Party', r.tParty, 'bg-[#f1f4fa] text-slate-900'], ['T-Count', r.tCount, 'bg-[#f1f4fa] text-slate-900'],
+                    ['Valid', r.valid, 'bg-[#dcfce7] text-[#15803d]'], ['Mistake', r.mistake, 'bg-[#fee2e2] text-[#b91c1c]'],
+                    ['Modify', r.modify, 'bg-amber-50 text-amber-800']] as const).map(([k, v, cls]) => (
+                    <div key={k} className={`rounded-lg px-1 py-1.5 ${cls}`}>
+                      <div className="text-[9px] opacity-75">{k}</div>
+                      <div className="font-mono font-bold text-[12.5px]">{fmt(v)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1 max-h-[calc(100vh-190px)]">
           <table className="w-auto min-w-[1200px] text-left text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
@@ -265,7 +322,48 @@ export const ProductivityAuditPage: React.FC<ProductivityAuditPageProps> = ({ sh
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="overflow-auto flex-1">
+            {/* Phone: a card per verdict (Party, Shift, Added / Diff time, Valid / Mistake, T-Amount, Update) */}
+            <div className="md:hidden overflow-y-auto flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+              {detailLoading ? (
+                <div className="py-10 text-center text-slate-400">Loading...</div>
+              ) : detail.length === 0 ? (
+                <div className="py-10 text-center text-slate-400">No audits found.</div>
+              ) : detail.map((d, i) => {
+                const mistake = d.status === 'MISTAKE';
+                return (
+                  <div key={d.transactionId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-2.5">
+                    <div className="flex items-start gap-2">
+                      <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{i + 1}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className={`font-extrabold text-[13px] uppercase leading-tight ${mistake ? 'text-red-600' : 'text-slate-900'}`}>{d.partyName}</div>
+                        <div className="text-[10.5px] text-slate-500 uppercase">{d.shiftName}</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${mistake ? 'bg-[#fee2e2] text-[#b91c1c]' : 'bg-[#dcfce7] text-[#15803d]'}`}>{mistake ? 'MISTAKE' : 'VALID'}</span>
+                        <div className="font-mono font-extrabold text-[14px] text-slate-900 mt-0.5">{fmt(d.tAmount)}</div>
+                      </div>
+                    </div>
+                    {mistake && d.remark && <div className="mt-1.5 text-[11px] text-red-700 bg-red-50 rounded-lg px-2 py-1">{d.remark}</div>}
+                    <div className="grid grid-cols-3 gap-1.5 mt-2">
+                      <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                        <div className="text-[9px] text-slate-500">Added Time</div>
+                        <div className="font-mono text-[10px] text-slate-800 leading-tight">{stamp(d.auditedAt)}</div>
+                      </div>
+                      <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                        <div className="text-[9px] text-slate-500">Diff Time</div>
+                        <div className="font-mono text-[11px] font-bold text-slate-800">{hms(d.diffSeconds)}</div>
+                      </div>
+                      <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                        <div className="text-[9px] text-slate-500">Update</div>
+                        <div className="font-bold text-[10px] text-slate-800 uppercase truncate">{d.updatedBy}</div>
+                        <div className="font-mono text-[9.5px] text-slate-500 leading-tight">{stamp(d.updatedAt)}</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="hidden md:block overflow-auto flex-1">
               <table className="w-full text-xs border-separate border-spacing-0">
                 <thead className="sticky top-0 z-10">
                   <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

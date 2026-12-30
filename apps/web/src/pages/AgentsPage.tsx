@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'react-toastify';
 import { apiRequest } from '../api/client.js';
-import { X, Edit2, Trash2 } from 'lucide-react';
+import { X, Edit2, Trash2, Search, PlusCircle } from 'lucide-react';
 
 interface AgentItem {
   id: number;
@@ -295,11 +295,41 @@ export const AgentsPage: React.FC = () => {
 
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-3 sm:p-4 flex flex-col justify-between text-slate-800 select-none font-sans">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-4 flex flex-col justify-between text-slate-800 select-none font-sans">
       {/* Outer Card matching pbmax1.com */}
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden">
+        {/* Phone (below md): title + count, a rounded search box (with its Search button) and a
+            full-width Add — the same search and Add as the bar below (shown from md up) */}
+        <div className="md:hidden p-2.5 flex flex-col gap-2 border-b border-slate-200 bg-gradient-to-b from-white to-[#f7f9fc] text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-extrabold text-[17px] text-[#152847] tracking-tight">Agent</span>
+            <span className="font-mono text-[11px] text-slate-500">{filteredAgents.length} agents</span>
+          </div>
+          <form onSubmit={handleSearchClick} className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search group, agent, parent agent..."
+                className="w-full pl-9 pr-3 py-2.5 bg-[#f1f4fa] border border-slate-200 rounded-xl text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400"
+              />
+            </div>
+            <button type="submit" className="px-4 py-2.5 rounded-xl bg-[#152847] active:bg-[#0f1f38] text-white font-bold text-[12px]">Search</button>
+          </form>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="w-full py-3 rounded-xl bg-gradient-to-b from-[#1f6fd6] to-[#1352ad] active:from-[#1354ab] active:to-[#0f4691] text-white font-bold text-[13px] shadow-md shadow-blue-900/20 flex items-center justify-center gap-2"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Add (F2)</span>
+          </button>
+        </div>
+
         {/* Subheader Filter Bar matching Image 2 */}
-        <div className="p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
+        <div className="hidden md:flex p-2.5 sm:p-3 flex-wrap items-center justify-between gap-3 border-b border-slate-200">
           <form onSubmit={handleSearchClick} className="flex items-center gap-3 text-xs">
             <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Agent</span>
             <div className="flex items-center gap-2">
@@ -332,7 +362,46 @@ export const AgentsPage: React.FC = () => {
         {/* 7-Column Agents Table matching Image 2 */}
         {/* Agents table scrolls inside its own box (both ways), header row pinned at the top and
             footer row at the bottom, as on live */}
-        <div className="overflow-auto max-h-[calc(100vh-230px)] min-h-[240px]">
+        {/* Phone: one card per agent — the same data; the Action menu's Edit / Delete as buttons */}
+        <div className="md:hidden overflow-y-auto max-h-[calc(100dvh-220px)] min-h-[240px] bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading && agents.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 text-xs">Loading agents...</div>
+          ) : filteredAgents.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 text-xs">No agents found.</div>
+          ) : filteredAgents.map((a, idx) => (
+            <div key={a.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3 text-xs">
+              <div className="flex items-start gap-2">
+                <span className="mt-px h-5 min-w-7 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                <div className="flex-1 min-w-0 font-extrabold text-[13.5px] uppercase tracking-tight leading-tight text-slate-900">{a.group || a.agentName}</div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">Agent</div>
+                  <div className="font-semibold text-slate-800 uppercase truncate">{a.agent || a.mainAgentName || 'VIKAS CASH'}</div>
+                </div>
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">Parent Agent</div>
+                  <div className="font-semibold text-slate-800 uppercase truncate">{a.parentAgent || a.parentAgentName || '—'}</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80">
+                <div className="flex-1 min-w-0 text-[10px] font-mono text-slate-500 truncate">
+                  <span className="font-semibold text-slate-700 uppercase">{a.updatedBy || 'A100'}</span> · {formatAgentDate(a.updatedAt || a.createdAt)}
+                </div>
+                <button type="button" onClick={() => openEditModal(a)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#1e4fa3] hover:bg-[#173f84] text-white rounded-lg text-[11px] font-bold shadow-xs">
+                  <Edit2 className="w-3 h-3" /> Edit
+                </button>
+                <button type="button" onClick={() => handleDeleteAgent(a.id, a.agentName || a.group || '')} aria-label="Delete" title="Delete"
+                  className="p-1.5 rounded-lg bg-[#fee2e2] text-[#b91c1c] hover:bg-[#fecaca]">
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-auto max-h-[calc(100vh-230px)] min-h-[240px]">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

@@ -28,7 +28,11 @@ import { handleEntryMessage } from './whatsapp.entries.js';
 type Baileys = typeof import('@whiskeysockets/baileys');
 let baileysPromise: Promise<Baileys> | null = null;
 // Baileys is an ES module and this API is built as CommonJS: loaded with import() on first use
-const loadBaileys = () => (baileysPromise ??= import('@whiskeysockets/baileys'));
+// A failed load is not kept: the next try loads it again (e.g. after npm install on the server)
+const loadBaileys = () => (baileysPromise ??= import('@whiskeysockets/baileys').catch((err) => {
+  baileysPromise = null;
+  throw err;
+}));
 
 const OWNER = `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString('hex')}`;
 const LEASE_TICK_MS = 10_000;
@@ -41,6 +45,11 @@ const SEND_JITTER_MS = 1_000;
 const AVATAR_GAP_MS = 3_000;
 // How often the 1-on-1 chats kept under a privacy id are merged into the person's number chat
 const MERGE_EVERY_MS = 60_000;
+// Asking GitHub for WhatsApp Web's current version: given up after this (Baileys' own version is used)
+const VERSION_FETCH_MS = 8_000;
+// After Connect, WhatsApp must answer (a QR code, the linked number connected, or a refusal) in this
+// time; if not, the attempt is stopped and the page goes back to Connect with a message
+const FIRST_ANSWER_MS = 60_000;
 
 const logger = pino({ level: process.env.WHATSAPP_LOG_LEVEL || 'silent' });
 
@@ -54,6 +63,12 @@ let nextSendAt = 0;
 let nextAvatarAt = 0;
 let nextMergeAt = 0;
 let working = false;
+// A logout bumps this: a connection still being set up when it happened is dropped
+let startGen = 0;
+// When the socket was made and WhatsApp has not answered yet (0: not waiting)
+let awaitingSince = 0;
+// The last work-loop error written to wa_state.last_error (not written again every second)
+let lastLoopError = '';
 let leaseTimer: NodeJS.Timeout | null = null;
 let workTimer: NodeJS.Timeout | null = null;
 
@@ -129,15 +144,28 @@ const phoneOf = (jid?: string | null) => (jid ? jid.split('@')[0].split(':')[0] 
 async function startSocket() {
   if (sock || starting) return;
   starting = true;
+  const gen = startGen;
   try {
     const B = await loadBaileys();
     const { state, saveCreds } = await dbAuthState(B);
     let version: [number, number, number] | undefined;
     try {
-      version = (await B.fetchLatestBaileysVersion()).version as [number, number, number];
-    } catch { /* Baileys' own default version */ }
+      // No time limit of its own: a server that cannot reach GitHub would wait for minutes
+      const latest = await Promise.race([
+        B.fetchLatestBaileysVersion(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timed out')), VERSION_FETCH_MS).unref()),
+      ]);
+      version = latest.version as [number, number, number];
+    } catch (err) {
+      warn('could not get the latest WhatsApp Web version, using the built-in one', err);
+    }
+    // Logged out (or the lease lost) while this was being set up: do not connect
+    if (gen !== startGen || !isOwner) return;
 
-    await setState({ status: 'CONNECTING', qr: null });
+    // Not over IDLE: a logout that lands while this runs keeps the page on Connect (Connect itself
+    // already set CONNECTING)
+    await pgSql`UPDATE wa_state SET status = 'CONNECTING', qr = NULL, updated_at = NOW() WHERE id = 1 AND status <> 'IDLE'`;
+    if (gen !== startGen || !isOwner) return;
     const s = B.makeWASocket({
       auth: { creds: state.creds, keys: B.makeCacheableSignalKeyStore(state.keys as any, logger as any) },
       logger: logger as any,
@@ -151,6 +179,7 @@ async function startSocket() {
       getMessage: async () => undefined,
     });
     sock = s;
+    awaitingSince = Date.now();
 
     s.ev.on('creds.update', () => { saveCreds().catch((err) => warn('saving login failed', err)); });
     s.ev.on('connection.update', (u: any) => { onConnectionUpdate(B, s, state.creds, u).catch((err) => warn('connection update failed', err)); });
@@ -165,8 +194,22 @@ async function startSocket() {
   } catch (err) {
     warn('could not start', err);
     sock = null;
-    scheduleReconnect();
-    await setState({ status: 'RECONNECTING', last_error: String((err as Error)?.message || err).slice(0, 500) }).catch(() => undefined);
+    awaitingSince = 0;
+    const msg = String((err as Error)?.message || err);
+    const linked = await hasLinkedSession().catch(() => false);
+    if (!linked) {
+      // Not linked yet (a Connect click): back to Connect with the reason, no endless retrying
+      const missing = /cannot find (package|module)/i.test(msg) && msg.includes('baileys');
+      await setState({
+        status: 'IDLE', qr: null, connect_requested: false,
+        last_error: (missing
+          ? 'The WhatsApp package is not installed on the server: run npm install there, then restart the API.'
+          : `Could not start WhatsApp: ${msg}`).slice(0, 500),
+      }).catch(() => undefined);
+    } else {
+      scheduleReconnect();
+      await setState({ status: 'RECONNECTING', last_error: msg.slice(0, 500) }).catch(() => undefined);
+    }
   } finally {
     starting = false;
   }
@@ -181,6 +224,7 @@ function scheduleReconnect(immediate = false) {
 async function onConnectionUpdate(B: Baileys, s: any, creds: any, u: any) {
   if (sock !== s) return;
   const { connection, lastDisconnect, qr } = u;
+  if (qr || connection === 'open' || connection === 'close') awaitingSince = 0;
 
   if (qr) {
     const dataUrl = await QRCode.toDataURL(qr, { margin: 1, width: 320 });
@@ -230,14 +274,19 @@ async function stopSocket() {
   const s = sock;
   sock = null;
   connected = false;
+  awaitingSince = 0;
   if (!s) return;
   try { await s.end(undefined); } catch { /* already closed */ }
 }
 
+// Needs no Baileys import of its own (works even when the package cannot be loaded), and drops a
+// connection that is still being set up
 async function doLogout() {
+  startGen += 1;
   const s = sock;
   sock = null;
   connected = false;
+  awaitingSince = 0;
   if (s) {
     try { await s.logout(); } catch { /* the phone may already have removed it */ }
     try { await s.end(undefined); } catch { /* already closed */ }
@@ -587,26 +636,50 @@ async function work() {
   if (!isOwner || working) return;
   working = true;
   try {
-    const B = await loadBaileys();
     const [st] = await pgSql<Array<{ connect_requested: boolean; logout_requested: boolean }>>`
       SELECT connect_requested, logout_requested FROM wa_state WHERE id = 1`;
     if (!st) return;
+    // First, before anything that needs the Baileys package or the network: a logout always goes
+    // through, even while a connection is still being set up
     if (st.logout_requested) {
       await doLogout();
       return;
     }
-    if (!sock && !starting && Date.now() >= reconnectAt && (st.connect_requested || (await hasLinkedSession()))) {
-      await startSocket();
+    // Connected socket made, but WhatsApp never answered (no QR, no open, no close): stop waiting
+    if (sock && awaitingSince && Date.now() - awaitingSince > FIRST_ANSWER_MS) {
+      warn('WhatsApp did not answer in time; the connection attempt was stopped');
+      await stopSocket();
+      const noAnswer = 'WhatsApp did not answer within 60 seconds. Check that the server can reach web.whatsapp.com';
+      if (await hasLinkedSession()) {
+        scheduleReconnect();
+        await setState({ status: 'RECONNECTING', qr: null, last_error: `${noAnswer}. Trying again.` });
+      } else {
+        await setState({ status: 'IDLE', qr: null, connect_requested: false, last_error: `${noAnswer}, then click Connect again.` });
+      }
       return;
     }
-    await sendNext(B);
-    await fetchNextAvatar();
+    if (!sock && !starting && Date.now() >= reconnectAt && (st.connect_requested || (await hasLinkedSession()))) {
+      // Not awaited: a slow start (network) must not hold this loop up, so a logout still runs
+      void startSocket().catch((err) => warn('could not start', err));
+      return;
+    }
+    if (sock && connected) {
+      const B = await loadBaileys();
+      await sendNext(B);
+      await fetchNextAvatar();
+    }
     if (Date.now() >= nextMergeAt) {
       nextMergeAt = Date.now() + MERGE_EVERY_MS;
       await mergeLidChats();
     }
+    lastLoopError = '';
   } catch (err) {
-    warn('work loop', err);
+    // The same error every second is logged once
+    const msg = String((err as Error)?.message || err);
+    if (msg !== lastLoopError) {
+      lastLoopError = msg;
+      warn('work loop', err);
+    }
   } finally {
     working = false;
   }

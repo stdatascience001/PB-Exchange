@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from 'react';
 import { apiRequest } from '../api/client.js';
-import { Send, X } from 'lucide-react';
+import { Send, X, Search, PlusCircle, Lock, LockOpen } from 'lucide-react';
 import { PartyNameInput } from '../components/PartyNameInput.js';
 import { toast } from 'react-toastify';
 import { useFitToViewport } from '../utils/useFitToViewport.js';
@@ -318,6 +318,118 @@ const LedgerRow = React.memo(function LedgerRow({ l, idx, isSelected, onSelect, 
   );
 });
 
+// Phone (below 768 px): one card per party instead of the wide table — the same data, colours and
+// actions as LedgerRow (tap = select, Limit double-tap flips YES / NO, Locked tap, Action, Delete).
+const LedgerCard = React.memo(function LedgerCard({ l, idx, isSelected, onSelect, onToggleLimit, onToggleLock, onOpenUpdate, canDelete, onDelete }: LedgerRowProps) {
+  const deactive = l.accountActive === false;
+  const loginOff = !deactive && l.loginActive === false;
+  const tone = deactive
+    ? 'bg-[#fff1f2] border-[#fda4af]'
+    : loginOff
+    ? 'bg-[#fff7ed] border-[#fdba74]'
+    : isSelected ? 'bg-[#f5f8ff] border-[#93c5fd]' : 'bg-white border-slate-200';
+  const box = `rounded-lg px-2 py-1.5 min-w-0 ${deactive ? 'bg-white/70' : 'bg-[#f1f4fa]'}`;
+  const soft = (bad: boolean) => (bad ? 'bg-[#fee2e2] text-[#b91c1c]' : 'bg-[#dcfce7] text-[#15803d]');
+  return (
+    <div onClick={() => onSelect(l.id)} className={`rounded-xl border shadow-sm p-3 text-xs cursor-pointer ${tone}`}>
+      {/* Sr · party name · Locked (tap to lock / unlock) */}
+      <div className="flex items-start gap-2">
+        <span className={`mt-px h-5 min-w-8 px-1.5 rounded-md text-white text-[10px] font-bold font-mono flex items-center justify-center ${deactive ? 'bg-[#be123c]' : 'bg-[#152847]'}`}>{idx + 1}</span>
+        <div className="flex-1 min-w-0">
+          <div className={`font-extrabold text-[13.5px] uppercase tracking-tight leading-tight ${deactive ? 'text-[#881337]' : 'text-slate-900'}`}>
+            {l.partyName}
+            {l.deletedAt ? (
+              <span className="ml-1 text-[9px] font-medium normal-case text-[#dc2626]">(Deleted)</span>
+            ) : l.isHidden ? (
+              <span className="ml-1 text-[9px] font-medium normal-case text-[#f97316]">(Hidden)</span>
+            ) : null}
+          </div>
+          <div className="mt-0.5 text-[10.5px] text-slate-500 leading-snug">
+            <span className="font-mono text-slate-600">{l.userName || '00154263'}</span> · {l.groupName || 'Fanter'} · <span className="uppercase">{l.agentName || '-NA-'}</span>
+          </div>
+        </div>
+        <span onClick={(e) => { e.stopPropagation(); onToggleLock(l); }} title={l.isLocked ? 'Tap to unlock' : 'Tap to lock'}
+          className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10px] font-bold uppercase cursor-pointer active:scale-95 ${
+            l.isLocked
+              ? (deactive ? 'bg-[#be123c] border-[#be123c] text-white' : 'bg-[#fff1f2] border-[#fecdd3] text-[#be123c]')
+              : 'bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d]'}`}>
+          {l.isLocked ? <Lock className="w-3 h-3" /> : <LockOpen className="w-3 h-3" />}
+          {l.isLocked ? 'Locked' : 'Unlocked'}
+        </span>
+      </div>
+
+      {/* Dara / Akhar · Vapsi | TPR · Capping */}
+      <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+        <div className={box}>
+          <div className="text-[9.5px] text-slate-500">Dara / Akhar</div>
+          <div className="font-mono font-semibold text-slate-800 leading-tight">
+            {`${fmtRate(l.daraRate)}/${fmtRate(100 - l.daraRate)}`}<span className="text-slate-400"> · </span>{`${fmtRate(l.akharRate)}/${fmtRate(100 - l.akharRate * 10)}`}
+          </div>
+        </div>
+        <div className={box}>
+          <div className="text-[9.5px] text-slate-500">Vapsi | TPR</div>
+          <div className="font-mono font-semibold text-slate-800 truncate">
+            {typeof l.rebate === 'number'
+              ? <>{Math.round(l.rebate * 100) / 100} | <span className="text-[#1d4ed8] font-bold">{l.hasTpr ? 'YES' : 'NO'}</span></>
+              : l.vapsiTpr}
+          </div>
+        </div>
+        <div className={box}>
+          <div className="text-[9.5px] text-slate-500">Capping</div>
+          <div className="font-mono font-semibold text-slate-800 truncate">{l.capping}</div>
+        </div>
+      </div>
+
+      {/* Limit (double-tap flips YES / NO) · Risky · Telegram */}
+      <div className="flex items-center gap-1.5 mt-2.5">
+        <span title="Double-tap to change Limit" onDoubleClick={() => onToggleLimit(l)}
+          className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold select-none ${soft(!l.hasLimit)}`}>
+          Limit: {l.hasLimit ? 'YES' : 'NO'}
+        </span>
+        <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold ${soft(!!l.isRisky)}`}>
+          Risky: {l.isRisky ? 'YES' : 'NO'}
+        </span>
+        <span className="flex-1" />
+        <span className="h-7 w-7 rounded-full bg-[#eef2fb] text-sky-600 flex items-center justify-center">
+          <Send className="h-3.5 w-3.5" />
+        </span>
+      </div>
+
+      {/* Updated by · time · Action · Delete */}
+      <div className="flex items-center gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80">
+        <div className="flex-1 min-w-0 text-[10px] font-mono text-slate-500 truncate"
+          title={l.createdAt ? `Added by ${l.addedBy || '-'} on ${formatDateTime(l.createdAt)}` : undefined}>
+          <span className="font-semibold text-slate-700">{l.updatedBy || 'A100'}</span> · {formatDateTime(l.updatedAt)}
+        </div>
+        <button onClick={(e) => { e.stopPropagation(); onOpenUpdate(l); }}
+          className="px-3.5 py-1.5 bg-[#1e4fa3] hover:bg-[#173f84] text-white rounded-lg text-[11px] font-bold shadow-xs">
+          Action
+        </button>
+        {canDelete && !l.deletedAt && onDelete && (
+          <button onClick={(e) => { e.stopPropagation(); onDelete(l); }} title="Delete party"
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold ${deactive ? 'bg-[#be123c] hover:bg-[#9f1239] text-white' : 'bg-[#fee2e2] hover:bg-[#fecaca] text-[#b91c1c]'}`}>
+            Delete
+          </button>
+        )}
+      </div>
+    </div>
+  );
+});
+
+// true below 768 px (the phone layout); follows window resizes / rotation
+function useIsPhone() {
+  const q = '(max-width: 767px)';
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const on = () => setPhone(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
 // Rows are put on the page in batches — the first batch at once, the rest a batch per frame —
 // so opening the page with thousands of parties no longer freezes the tab while one huge
 // table is built. Every row still ends up on the page (scroll / Ctrl+F work as before).
@@ -585,6 +697,8 @@ export const LedgersPage: React.FC<LedgersPageProps> = ({ addOnly = false, addIn
 
   // addOnly: the Add popup opens at once, filled from addInitial; closing it tells the caller
   const addOnlyOpenedRef = useRef(false);
+  // Phone layout (below 768 px): cards instead of the wide table
+  const isPhone = useIsPhone();
   useEffect(() => {
     if (!addOnly) return;
     if (addInitial?.partyName) setPartyName(addInitial.partyName);
@@ -2031,15 +2145,84 @@ export const LedgersPage: React.FC<LedgersPageProps> = ({ addOnly = false, addIn
 
   if (addOnly) return <>{addModal}</>;
 
+  // Phone: the card list and the phone filter bar instead of the table (one of the two is built)
+
   return (
     // Fills the window's height: the card stretches to it and the table box takes whatever the
     // filters and the bottom bar leave, scrolling inside itself (both ways). On a very short
     // window the page keeps a minimum height (520) and the page scrolls instead.
-    <div ref={fitRef} style={fitHeight ? { height: fitHeight } : undefined} className="min-h-[520px] bg-[#eaedf2] p-3 sm:p-4 flex flex-col justify-between text-slate-800 select-none">
+    <div ref={fitRef} style={fitHeight ? { height: fitHeight } : undefined} className="min-h-[520px] bg-[#eaedf2] p-2 sm:p-4 flex flex-col justify-between text-slate-800 select-none">
       {/* Outer Card */}
       <div className="flex-1 min-h-0 flex flex-col bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden">
+        {/* Phone: title + count, a rounded search box, the three filters and a full-width Add —
+            the same search, filters and Add as the bar below (shown from 768 px up) */}
+        {isPhone && (
+          <div className="shrink-0 p-2.5 flex flex-col gap-2 border-b border-slate-200 bg-gradient-to-b from-white to-[#f7f9fc] text-xs">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <span className="font-extrabold text-[17px] text-[#152847] tracking-tight">Ledger</span>
+                {/* the list shown (Active / Hidden / Deleted — changed at the bottom) */}
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  statusFilter === 'Deleted' ? 'bg-[#fee2e2] text-[#b91c1c]' : statusFilter === 'Hidden' ? 'bg-[#ffedd5] text-[#c2410c]' : 'bg-[#dcfce7] text-[#15803d]'}`}>
+                  {statusFilter}
+                </span>
+              </span>
+              <span className="font-mono text-[11px] text-slate-500">
+                {filteredLedgers.length.toLocaleString('en-IN')} of {ledgers.length.toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search party, username, or agent..."
+                className="w-full pl-9 pr-3 py-2.5 bg-[#f1f4fa] border border-slate-200 rounded-xl text-[13px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal placeholder:normal-case uppercase focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <label className="flex flex-col gap-0.5 min-w-0">
+                <span className="text-[10px] text-slate-500 font-semibold">Cash Agent</span>
+                <select value={cashAgentFilter} onChange={(e) => setCashAgentFilter(e.target.value)}
+                  className="w-full px-2 py-2 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 font-medium focus:outline-none focus:border-blue-500">
+                  <option value="-- ALL --">-- ALL --</option>
+                  <option value="Cash Agent">Cash Agent</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-0.5 min-w-0">
+                <span className="text-[10px] text-slate-500 font-semibold">Agent</span>
+                <select value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)}
+                  className="w-full px-2 py-2 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 font-medium focus:outline-none focus:border-blue-500">
+                  <option value="-- ALL --">-- ALL --</option>
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.agentName}>{a.agentName}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-0.5 min-w-0">
+                <span className="text-[10px] text-slate-500 font-semibold">Capping</span>
+                <select value={cappingFilter} onChange={(e) => setCappingFilter(e.target.value)}
+                  className="w-full px-2 py-2 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 font-medium focus:outline-none focus:border-blue-500">
+                  <option value="ALL">ALL</option>
+                  <option value="0">0</option>
+                  <option value="1000+">1000+</option>
+                </select>
+              </label>
+            </div>
+            <button
+              type="button"
+              onClick={() => { resetForm(); setShowModal(true); }}
+              className="w-full py-3 rounded-xl bg-gradient-to-b from-[#1f6fd6] to-[#1352ad] active:from-[#1354ab] active:to-[#0f4691] text-white font-bold text-[13px] shadow-md shadow-blue-900/20 flex items-center justify-center gap-2"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Add (F2)</span>
+            </button>
+          </div>
+        )}
+
         {/* Subheader Controls & Filters matching pbmax1.com */}
-        <div className="shrink-0 p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
+        <div className={`${isPhone ? 'hidden' : 'flex'} shrink-0 p-2.5 sm:p-3 flex-wrap items-center justify-between gap-3 border-b border-slate-200`}>
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Ledger</span>
 
@@ -2115,6 +2298,28 @@ export const LedgersPage: React.FC<LedgersPageProps> = ({ addOnly = false, addIn
         {/* Main Ledgers Table matching pbmax1.com — scrolls inside its own box (both ways), with
             the header row pinned at the top and the footer row at the bottom, as on live. Its
             height follows the window (flex-1), and both scrollbars are always drawn visibly. */}
+        {isPhone ? (
+          <div className="flex-1 min-h-[240px] overflow-y-auto bg-[#f4f6fa] p-2 flex flex-col gap-2">
+            {filteredLedgers.length === 0 ? (
+              <div className="py-8 text-center text-slate-400 text-xs">No ledgers found matching your filters.</div>
+            ) : (
+              filteredLedgers.slice(0, renderedRowCount).map((l, idx) => (
+                <LedgerCard
+                  key={l.id}
+                  l={l}
+                  idx={idx}
+                  isSelected={selectedRowId === l.id}
+                  onSelect={setSelectedRowId}
+                  onToggleLimit={onRowToggleLimit}
+                  onToggleLock={onRowToggleLock}
+                  onOpenUpdate={onRowOpenUpdate}
+                  canDelete={canDeleteParty}
+                  onDelete={onRowDelete}
+                />
+              ))
+            )}
+          </div>
+        ) : (
         <div className="flex-1 min-h-[240px] overflow-auto pbmax-table-scrollbar">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="sticky top-0 z-10">
@@ -2186,6 +2391,7 @@ export const LedgersPage: React.FC<LedgersPageProps> = ({ addOnly = false, addIn
             </tfoot>
           </table>
         </div>
+        )}
 
         {/* Bottom Help & Status Bar matching pbmax1.com */}
         <div className="shrink-0 p-2.5 bg-[#f8fafc] border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600">

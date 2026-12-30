@@ -368,10 +368,12 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
   };
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <div className="p-2 sm:p-2.5 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white">
-          <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">
+        {/* Phone (below md): title, Shift | Date, the 4 options two by two, Amt-Less | Less-%, Submit
+            in a grid — same fields and ids */}
+        <div className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <span className="col-span-2 font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-1">
             {declareModeOnly ? 'Declare Collection' : 'Collection'}
           </span>
 
@@ -381,12 +383,13 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
             value={shiftId}
             onChange={(e) => setShiftId(parseInt(e.target.value, 10))}
             onKeyDown={enterTo('coll-date-dd')}
-            className="px-3 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer min-w-32 shadow-xs"
+            className="w-full md:w-auto px-3 py-2 md:py-1 bg-[#fef08a] border border-amber-300 rounded-lg md:rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer min-w-0 md:min-w-32 shadow-xs"
           >
             {availableShifts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
 
           {/* DD-MM-YYYY; Enter steps DD -> MM -> YYYY -> Commission. Still sends YYYY-MM-DD. */}
+          <div className="contents [&>div]:py-2 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
           <DateDMYInput
             value={dateStr}
             onChange={setDateStr}
@@ -394,31 +397,32 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
             separator="-"
             onEnterFromYear={() => focusById('coll-commission')}
           />
+          </div>
 
-          <label className="flex items-center gap-1.5 cursor-pointer">
+          <label className="flex items-center gap-1.5 cursor-pointer px-2.5 py-2 md:p-0 rounded-lg md:rounded-none bg-[#f1f4fa] md:bg-transparent">
             <input id="coll-commission" type="checkbox" checked={commission} onChange={(e) => setCommission(e.target.checked)} onKeyDown={enterTo('coll-hissa')} className="focus:ring-2 focus:ring-amber-400" />
             <span className="text-slate-600 font-medium">Commission</span>
           </label>
-          <label className="flex items-center gap-1.5 cursor-pointer">
+          <label className="flex items-center gap-1.5 cursor-pointer px-2.5 py-2 md:p-0 rounded-lg md:rounded-none bg-[#f1f4fa] md:bg-transparent">
             <input id="coll-hissa" type="checkbox" checked={hissa} onChange={(e) => setHissa(e.target.checked)} onKeyDown={enterTo('coll-dibba')} className="focus:ring-2 focus:ring-amber-400" />
             <span className="text-slate-600 font-medium">Hissa</span>
           </label>
-          <label className="flex items-center gap-1.5 cursor-pointer">
+          <label className="flex items-center gap-1.5 cursor-pointer px-2.5 py-2 md:p-0 rounded-lg md:rounded-none bg-[#f1f4fa] md:bg-transparent">
             <input id="coll-dibba" type="checkbox" checked={dibba} onChange={(e) => setDibba(e.target.checked)} onKeyDown={enterTo('coll-akhmix')} className="focus:ring-2 focus:ring-amber-400" />
             <span className="text-slate-600 font-medium">Dibba</span>
           </label>
-          <label className="flex items-center gap-1.5 cursor-pointer">
+          <label className="flex items-center gap-1.5 cursor-pointer px-2.5 py-2 md:p-0 rounded-lg md:rounded-none bg-[#f1f4fa] md:bg-transparent">
             <input id="coll-akhmix" type="checkbox" checked={akhMix} onChange={(e) => setAkhMix(e.target.checked)} onKeyDown={enterTo('coll-amtless')} className="focus:ring-2 focus:ring-amber-400" />
             <span className="text-slate-600 font-medium">Akh-Mix</span>
           </label>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium">Amt-Less</span>
-            <input id="coll-amtless" type="number" value={amtLess} onChange={(e) => setAmtLess(e.target.value)} onKeyDown={enterTo('coll-lesspct')} className="w-20 px-2 py-1 bg-white border border-slate-300 rounded text-xs focus:outline-none focus:bg-[#fde68a]" />
+          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Amt-Less</span>
+            <input id="coll-amtless" type="number" value={amtLess} onChange={(e) => setAmtLess(e.target.value)} onKeyDown={enterTo('coll-lesspct')} className="w-full md:w-20 px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs focus:outline-none focus:bg-[#fde68a]" />
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium">Less-%</span>
-            <input id="coll-lesspct" type="number" value={lessPercent} onChange={(e) => setLessPercent(e.target.value)} onKeyDown={enterTo('coll-submit')} className="w-16 px-2 py-1 bg-white border border-slate-300 rounded text-xs focus:outline-none focus:bg-[#fde68a]" />
+          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Less-%</span>
+            <input id="coll-lesspct" type="number" value={lessPercent} onChange={(e) => setLessPercent(e.target.value)} onKeyDown={enterTo('coll-submit')} className="w-full md:w-16 px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs focus:outline-none focus:bg-[#fde68a]" />
           </div>
 
           <button
@@ -426,14 +430,15 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
             type="button"
             onClick={handleSubmit}
             disabled={submitting || viewLoading}
-            className="ml-auto px-5 py-1.5 bg-[#1662c6] hover:bg-[#1354ab] active:bg-[#0f4691] text-white font-bold text-xs rounded shadow-xs transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-amber-400"
+            className="col-span-2 md:col-auto md:ml-auto px-5 py-2.5 md:py-1.5 bg-[#1662c6] hover:bg-[#1354ab] active:bg-[#0f4691] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-amber-400"
           >
             {submitting ? 'Submitting...' : viewLoading ? 'Loading...' : 'Submit'}
           </button>
         </div>
 
-        <div className="flex-1 flex overflow-hidden">
-          <div className="w-64 flex flex-col border-r border-slate-300 p-2 gap-2">
+        {/* Phone: the party list (Party name + ADD, added parties, Clear) above the grid */}
+        <div className="flex-1 flex flex-col md:flex-row md:overflow-hidden">
+          <div className="w-full md:w-64 flex flex-col border-b md:border-b-0 md:border-r border-slate-300 p-2.5 md:p-2 gap-2 bg-[#f7f9fc] md:bg-transparent">
             <div className="flex items-center gap-1.5">
               <div className="relative flex-1">
                 <input
@@ -441,7 +446,7 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
                   value={partySearch}
                   onChange={(e) => setPartySearch(e.target.value)}
                   placeholder="PARTY NAME"
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs uppercase focus:outline-none focus:border-blue-500"
+                  className="w-full px-2.5 py-2 md:py-1.5 bg-white border border-slate-300 rounded-lg md:rounded text-xs uppercase focus:outline-none focus:border-blue-500"
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddParty(); } }}
                 />
                 {filteredPartyOptions.length > 0 && (
@@ -461,13 +466,13 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
               <button
                 type="button"
                 onClick={() => handleAddParty()}
-                className="px-3 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded shadow-xs"
+                className="px-4 md:px-3 py-2 md:py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded-lg md:rounded shadow-xs"
               >
                 ADD
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded">
+            <div className="flex-1 max-h-44 md:max-h-none overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg md:rounded bg-white">
               {addedParties.length === 0 ? (
                 <div className="py-8 text-center text-slate-400 text-xs">No parties added yet.</div>
               ) : (
@@ -489,20 +494,20 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
             <button
               type="button"
               onClick={handleClearList}
-              className="w-full py-1.5 bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold text-xs rounded shadow-xs"
+              className="w-full py-2 md:py-1.5 bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold text-xs rounded-lg md:rounded shadow-xs"
             >
               Clear Ledgers list
             </button>
           </div>
 
-          <div className="flex-1 overflow-auto p-2">
-            <table className="w-full border-collapse text-xs font-mono select-none table-fixed">
+          <div className="flex-1 overflow-auto p-1 md:p-2">
+            <table className="w-full border-collapse text-[10.5px] md:text-xs font-mono select-none table-fixed">
               <thead className="bg-[#152847] text-white">
                 <tr>
                   {Array.from({ length: 10 }, (_, i) => (
-                    <th key={i + 1} className="py-1.5 sm:py-2 text-center text-xs font-bold border border-[#2b446f] w-[9.09%]">{i + 1}</th>
+                    <th key={i + 1} className="py-1.5 sm:py-2 text-center text-[10.5px] md:text-xs font-bold border border-[#2b446f] w-[9.09%]">{i + 1}</th>
                   ))}
-                  <th className="py-1.5 sm:py-2 text-center text-xs font-bold border border-[#2b446f] w-[9.09%]">Total</th>
+                  <th className="py-1.5 sm:py-2 text-center text-[9.5px] md:text-xs font-bold border border-[#2b446f] w-[9.09%]">Total</th>
                 </tr>
               </thead>
               <tbody>
@@ -511,8 +516,8 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
                     {Array.from({ length: 10 }, (_, c) => {
                       const num = r * 10 + (c + 1);
                       return (
-                        <td key={num} className={hlCls(declaredKeys, num, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-1 align-middle")}>
-                          <span className="absolute top-0.5 left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
+                        <td key={num} className={hlCls(declaredKeys, num, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-0.5 md:px-1 align-top md:align-middle")}>
+                          <span className="block w-fit mt-0.5 md:mt-0 md:absolute md:top-0.5 md:left-0.5 text-[8.5px] md:text-[9px] font-bold px-0.5 md:px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
                             {num}
                           </span>
                           {isCollectionView ? (
@@ -535,7 +540,7 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
                               autoComplete="off"
                               value={amounts[num] || ''}
                               onChange={(e) => handleAmountChange(num, e.target.value.replace(/\D/g, ''))}
-                              className="w-full h-full text-right bg-transparent outline-none font-bold text-slate-900"
+                              className="w-full h-5 md:h-full text-right bg-transparent outline-none font-bold text-slate-900"
                             />
                           )}
                         </td>
@@ -559,8 +564,8 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
                     const digit = c + 1 === 10 ? 0 : c + 1;
                     const bAmt = getHarufAmount(digit, 'bahar');
                     return (
-                      <td key={`b${digit}`} className={hlCls(declaredKeys, `B${digit}`, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-1 align-middle")}>
-                        <span className="absolute top-0.5 left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
+                      <td key={`b${digit}`} className={hlCls(declaredKeys, `B${digit}`, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-0.5 md:px-1 align-top md:align-middle")}>
+                        <span className="block w-fit mt-0.5 md:mt-0 md:absolute md:top-0.5 md:left-0.5 text-[8.5px] md:text-[9px] font-bold px-0.5 md:px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
                           B{digit}
                         </span>
                         {bAmt > 0 ? <span className="font-bold text-slate-900">{bAmt.toLocaleString('en-IN')}</span> : null}
@@ -578,8 +583,8 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
                     const digit = c + 1 === 10 ? 0 : c + 1;
                     const aAmt = getHarufAmount(digit, 'andar');
                     return (
-                      <td key={`a${digit}`} className={hlCls(declaredKeys, `A${digit}`, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-1 align-middle")}>
-                        <span className="absolute top-0.5 left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
+                      <td key={`a${digit}`} className={hlCls(declaredKeys, `A${digit}`, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-0.5 md:px-1 align-top md:align-middle")}>
+                        <span className="block w-fit mt-0.5 md:mt-0 md:absolute md:top-0.5 md:left-0.5 text-[8.5px] md:text-[9px] font-bold px-0.5 md:px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
                           A{digit}
                         </span>
                         {aAmt > 0 ? <span className="font-bold text-slate-900">{aAmt.toLocaleString('en-IN')}</span> : null}
@@ -595,7 +600,7 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({ shifts, activeSh
                   {Array.from({ length: 9 }, (_, i) => (
                     <td key={i} className="py-1.5 sm:py-2 text-center border border-[#2b446f]">-</td>
                   ))}
-                  <td className="py-1.5 sm:py-2 text-center border border-[#2b446f] whitespace-nowrap">Grand Total</td>
+                  <td className="py-1 md:py-2 text-center border border-[#2b446f] text-[8px] md:text-xs leading-tight whitespace-normal md:whitespace-nowrap">Grand Total</td>
                   <td className="py-1.5 sm:py-2 text-center border border-[#2b446f] font-mono">{finalGrandTotal.toLocaleString('en-IN')}</td>
                 </tr>
               </tbody>

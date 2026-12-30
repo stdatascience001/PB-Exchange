@@ -492,14 +492,29 @@ export const LivePredictionPage: React.FC<LivePredictionPageProps> = ({ shifts, 
   // The page fills exactly the room under the header (re-measured on any size change), so the
   // browser never shows a page scrollbar — every panel scrolls inside itself
   const { ref: pageRef, height: pageHeight } = useFitToViewport<HTMLDivElement>(520);
+  // Phone (below 768 px): natural page height, the filters in a card, and the panels stacked —
+  // Numbers, Parties (cards), Agent Groups, Declare — each with its own scroll; desktop unchanged
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const on = () => setIsPhone(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   return (
     <div
       ref={pageRef}
-      style={pageHeight ? { height: pageHeight, maxHeight: pageHeight } : undefined}
-      className="h-[calc(100vh-82px)] max-h-[calc(100vh-82px)] min-h-[520px] bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs overflow-hidden"
+      style={pageHeight && !isPhone ? { height: pageHeight, maxHeight: pageHeight } : undefined}
+      className={isPhone
+        ? 'min-h-full bg-[#eef1f6] p-2 flex flex-col gap-2 text-slate-800 select-none font-sans text-xs'
+        : 'h-[calc(100vh-82px)] max-h-[calc(100vh-82px)] min-h-[520px] bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs overflow-hidden'}
     >
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1 min-h-0">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
+      <div className={isPhone ? 'flex flex-col gap-2' : 'bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1 min-h-0'}>
+        <form onSubmit={handleSearch} className={isPhone
+          ? 'p-3 grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200 bg-white shadow-sm'
+          : 'p-2 sm:p-2.5 flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white'}>
+          <div className={isPhone ? 'col-span-2 flex items-center gap-2' : 'contents'}>
           <button
             type="button"
             onClick={() => onNavigate && onNavigate('dashboard')}
@@ -507,24 +522,28 @@ export const LivePredictionPage: React.FC<LivePredictionPageProps> = ({ shifts, 
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">
+          <span className={isPhone ? 'font-extrabold text-[17px] text-[#152847] tracking-tight' : 'font-bold text-sm text-slate-900 tracking-tight mr-1'}>
             {isDeclareMode ? 'Declare Prediction' : 'Live Prediction'}
           </span>
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">Shift</span>
+          {isPhone && data && (
+            <span className="ml-auto font-mono font-semibold text-[11px] text-slate-500">{sortedParties.length} part{sortedParties.length === 1 ? 'y' : 'ies'}</span>
+          )}
+          </div>
+          <div className={isPhone ? 'flex flex-col gap-1 min-w-0' : 'flex items-center gap-1.5'}>
+            <span className={isPhone ? 'text-slate-600 font-semibold text-[11px]' : 'text-slate-600 font-medium text-xs'}>Shift</span>
             <select
               id="pred-shift"
               value={shiftId}
               onChange={(e) => handleShiftChange(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusPred('pred-date-dd'); } }}
-              className="px-3 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 cursor-pointer min-w-32 shadow-xs"
+              className={`px-3 bg-white border border-slate-300 text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 cursor-pointer shadow-xs ${isPhone ? 'py-2 rounded-lg w-full min-w-0' : 'py-1 rounded min-w-32'}`}
             >
               <option value="">-- CHOOSE --</option>
               {availableShifts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">Date</span>
+          <div className={isPhone ? 'flex flex-col gap-1 min-w-0 [&>div]:py-2 [&>div]:rounded-lg [&>div]:justify-center' : 'flex items-center gap-1.5'}>
+            <span className={isPhone ? 'text-slate-600 font-semibold text-[11px]' : 'text-slate-600 font-medium text-xs'}>Date</span>
             {/* DD / MM / YYYY as live */}
             <DateDMYInput value={dateStr} onChange={setDateStr} idPrefix="pred-date" onEnterFromYear={() => focusPred('pred-search-btn')} />
           </div>
@@ -532,7 +551,9 @@ export const LivePredictionPage: React.FC<LivePredictionPageProps> = ({ shifts, 
             id="pred-search-btn"
             type="submit"
             disabled={loading}
-            className="px-4 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5"
+            className={isPhone
+              ? 'col-span-2 py-2.5 bg-[#00897b] active:bg-[#00695c] text-white font-bold text-[12.5px] rounded-xl shadow-xs focus:outline-none disabled:opacity-80 inline-flex items-center justify-center gap-1.5'
+              : 'px-4 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5'}
           >
             Search
             {/* Spinner while it loads, as on live */}
@@ -540,13 +561,28 @@ export const LivePredictionPage: React.FC<LivePredictionPageProps> = ({ shifts, 
           </button>
         </form>
 
-        <div className="flex-1 min-h-0 flex overflow-hidden">
+        {/* Phone: the selected number / profit and Jantri at the top (the party panel's footer on desktop) */}
+        {isPhone && (
+          <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold leading-tight">
+              Number: <span className="font-mono font-bold">{focusNumber ? focusPadded : '-'}</span>
+              <span className="block">Profit: <span className="font-mono font-extrabold text-[14px]">{inr(focusPreview ? focusPreview.profitLoss : (data?.netCollected ?? 0))}</span></span>
+            </span>
+            <button type="button" onClick={openSelectedJantri}
+              className="px-5 py-2 bg-[#00897b] active:bg-[#00695c] text-white font-bold text-[12.5px] rounded-lg shadow-xs">Jantri</button>
+          </div>
+        )}
+
+        <div className={isPhone ? 'flex flex-col gap-2' : 'flex-1 min-h-0 flex overflow-hidden'}>
           {/* 1. NUMBERS — Result 30 Days / Number / Sale / Amt */}
-          <div className="w-64 lg:w-[23rem] flex-shrink-0 flex flex-col min-h-0 border-r border-slate-300 overflow-hidden">
+          <div className={isPhone
+            ? 'flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden'
+            : 'w-64 lg:w-[23rem] flex-shrink-0 flex flex-col min-h-0 border-r border-slate-300 overflow-hidden'}>
+            {isPhone && <div className="px-3 py-2 font-extrabold text-[13px] text-[#152847] border-b border-slate-100">Numbers <span className="font-normal text-[10.5px] text-slate-500">(tap a number to preview it)</span></div>}
             {/* Header lives inside the scroller as a sticky thead (same approach as the party
                 table below) so the scrollbar's gutter can't push the body columns out of
                 alignment with a separately-rendered header table. */}
-            <div className="flex-1 min-h-0 overflow-y-scroll pbmax-table-scrollbar">
+            <div className={isPhone ? 'max-h-[50vh] overflow-y-auto pbmax-table-scrollbar' : 'flex-1 min-h-0 overflow-y-scroll pbmax-table-scrollbar'}>
               <table className="w-full text-left text-xs border-collapse table-fixed">
                 <colgroup><col className="w-14" /><col /><col /><col /></colgroup>
                 <thead className="sticky top-0 z-10">
@@ -595,8 +631,59 @@ export const LivePredictionPage: React.FC<LivePredictionPageProps> = ({ shifts, 
             </div>
           </div>
 
-          {/* 2. PARTIES — Sr / select / Party / Sale / P&L / Last-Win */}
-          <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden border-r border-slate-300">
+          {/* 2. PARTIES — Sr / select / Party / Sale / P&L / Last-Win (phone: a card per party) */}
+          {isPhone && (
+            <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              <div className="px-3 py-2 border-b border-slate-100 flex items-center gap-2">
+                <span className="flex-1 font-extrabold text-[13px] text-[#152847]">Parties</span>
+                <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                  <input type="checkbox" checked={allPartiesSelected} onChange={toggleAllParties} className="w-4 h-4 cursor-pointer" /> All
+                </label>
+                <button type="button" onClick={() => setPnlSortDir(d => d === 'desc' ? 'asc' : 'desc')}
+                  className="px-2 py-1 rounded-lg bg-[#f1f4fa] text-[10.5px] font-bold text-slate-700 inline-flex items-center gap-1">
+                  P&amp;L <ArrowUpDown className="w-3 h-3" />
+                </button>
+              </div>
+              <div className="max-h-[60vh] overflow-y-auto p-2 flex flex-col gap-2 bg-[#f4f6fa]">
+                {loading ? (
+                  <div className="py-8 text-center text-slate-400">Loading...</div>
+                ) : !data || sortedParties.length === 0 ? (
+                  <div className="py-8 text-center text-slate-400">No active parties this cycle.</div>
+                ) : sortedParties.map((p, idx) => {
+                  const picked = selectedParties.includes(p.partyId);
+                  return (
+                    <div key={p.partyId} className={`rounded-xl border shadow-sm p-3 ${picked ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-200'}`}>
+                      <div className="flex items-center gap-2">
+                        <input type="checkbox" checked={picked} onChange={() => toggleParty(p.partyId)} className="w-4 h-4 cursor-pointer shrink-0" />
+                        <span className="h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                        <button type="button" onClick={() => openGrid(p.partyName, [p.partyId])} title="Show this party's numbers"
+                          className="flex-1 min-w-0 text-left font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight underline decoration-slate-300 underline-offset-2">
+                          {p.partyName}
+                        </button>
+                        {p.lastWin > 0 && (
+                          <button type="button" onClick={() => openLastWin(p.partyId, p.partyName)} title="Show this party's winning days"
+                            className={`shrink-0 px-2 h-6 rounded-full text-white text-[10.5px] font-bold ${p.lastWin === 1 ? 'bg-[#00897b]' : 'bg-[#dc2626]'}`}>
+                            Win {p.lastWin}
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 mt-2">
+                        <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                          <div className="text-[9.5px] text-slate-500">Sale</div>
+                          <div className="font-mono font-bold text-[13px] text-slate-800">{inr(p.sale)}</div>
+                        </div>
+                        <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                          <div className="text-[9.5px] text-slate-500">P&amp;L</div>
+                          <div className={`font-mono font-extrabold text-[13px] ${p.pnl >= 0 ? 'text-[#16a34a]' : 'text-rose-600'}`}>{inr(p.pnl)}</div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className={`${isPhone ? 'hidden' : 'flex'} flex-1 min-w-0 flex-col min-h-0 overflow-hidden border-r border-slate-300`}>
             <div className="flex-1 min-h-0 overflow-y-auto pbmax-table-scrollbar">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="sticky top-0 z-10">
@@ -691,7 +778,26 @@ export const LivePredictionPage: React.FC<LivePredictionPageProps> = ({ shifts, 
           </div>
 
           {/* 3. AGENT GROUPS */}
-          <div className="w-52 flex-shrink-0 flex flex-col min-h-0 border-r border-slate-300 overflow-hidden">
+          {isPhone && (
+            <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              <div className="px-3 py-2 font-extrabold text-[13px] text-[#152847] border-b border-slate-100">Agent Groups</div>
+              {(data?.agentGroups || []).length === 0 ? (
+                <div className="py-5 text-center text-slate-400">No agent groups.</div>
+              ) : (
+                <div className="p-2 grid grid-cols-2 gap-1.5 max-h-[45vh] overflow-y-auto">
+                  {(data?.agentGroups || []).map(a => (
+                    <button key={a.agentName} type="button" onClick={() => openGrid(`GROUP : ${a.agentName}`, a.partyIds || [])}
+                      title="Show this group's numbers"
+                      className="rounded-lg bg-[#f1f4fa] active:bg-amber-50 px-2 py-1.5 text-left min-w-0">
+                      <div className="font-bold text-slate-800 uppercase text-[11.5px] truncate">{a.agentName}</div>
+                      <div className="font-mono font-bold text-[#16a34a] text-[12px]">{inr(a.sale)}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <div className={`${isPhone ? 'hidden' : 'flex'} w-52 flex-shrink-0 flex-col min-h-0 border-r border-slate-300 overflow-hidden`}>
             <div className="flex-1 min-h-0 overflow-y-auto pbmax-table-scrollbar">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="sticky top-0 z-10">
@@ -722,8 +828,10 @@ export const LivePredictionPage: React.FC<LivePredictionPageProps> = ({ shifts, 
               Prediction page has no Number / Declare / ReDeclare / UnDeclare panel; it only
               shows the declared shift's data, so the panel is left out in declare mode. */}
           {!isDeclareMode && (
-          <div className="w-72 lg:w-96 flex-shrink-0 flex flex-col min-h-0 overflow-hidden">
-            <div className="bg-[#152847] flex items-stretch">
+          <div className={isPhone
+            ? 'flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden'
+            : 'w-72 lg:w-96 flex-shrink-0 flex flex-col min-h-0 overflow-hidden'}>
+            <div className={`bg-[#152847] flex items-stretch ${isPhone ? 'p-1.5 gap-1 [&>input]:py-2 [&>button]:rounded-lg [&>button]:py-2' : ''}`}>
               <span className="text-white font-bold text-[11px] py-2 px-2 flex items-center">Number</span>
               <input
                 type="text"
@@ -741,7 +849,7 @@ export const LivePredictionPage: React.FC<LivePredictionPageProps> = ({ shifts, 
               </button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-scroll pbmax-table-scrollbar">
+            <div className={isPhone ? 'max-h-[45vh] overflow-y-auto pbmax-table-scrollbar' : 'flex-1 min-h-0 overflow-y-scroll pbmax-table-scrollbar'}>
               <table className="w-full text-left text-xs border-collapse table-fixed">
                 <colgroup><col /><col className="w-24" /><col className="w-24" /></colgroup>
                 <thead className="sticky top-0 z-10">

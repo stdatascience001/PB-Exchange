@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { apiRequest } from '../api/client.js';
 import { toast } from 'react-toastify';
 import { PartyNameInput } from '../components/PartyNameInput.js';
-import { X, Edit2, Trash2 } from 'lucide-react';
+import { X, Edit2, Trash2, Search, PlusCircle, Phone, MapPin, RefreshCw } from 'lucide-react';
 import { UserSession } from '@pb/types';
 
 export interface StaffItem {
@@ -418,11 +418,38 @@ export const StaffPage: React.FC<StaffPageProps> = ({ user }) => {
     .sort((a, b) => b.id - a.id);
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-3 sm:p-4 flex flex-col justify-between text-slate-800 select-none font-sans">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-4 flex flex-col justify-between text-slate-800 select-none font-sans">
       {/* Outer Card matching pbmax1.com */}
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden">
+        {/* Phone (below md): title + count, a rounded search box and a full-width Add — the same
+            search and Add as the bar below (shown from md up) */}
+        <div className="md:hidden p-2.5 flex flex-col gap-2 border-b border-slate-200 bg-gradient-to-b from-white to-[#f7f9fc] text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-extrabold text-[17px] text-[#152847] tracking-tight">Staff</span>
+            <span className="font-mono text-[11px] text-slate-500">{filteredStaff.length} staff</span>
+          </div>
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search name, role, username, mobile..."
+              className="w-full pl-9 pr-3 py-2.5 bg-[#f1f4fa] border border-slate-200 rounded-xl text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="w-full py-3 rounded-xl bg-gradient-to-b from-[#1f6fd6] to-[#1352ad] active:from-[#1354ab] active:to-[#0f4691] text-white font-bold text-[13px] shadow-md shadow-blue-900/20 flex items-center justify-center gap-2"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Add (F2)</span>
+          </button>
+        </div>
+
         {/* Subheader Filter Bar matching Image 2 */}
-        <div className="p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
+        <div className="hidden md:flex p-2.5 sm:p-3 flex-wrap items-center justify-between gap-3 border-b border-slate-200">
           <div className="flex items-center gap-4 text-xs">
             <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Staff</span>
             <div className="flex items-center gap-2">
@@ -449,7 +476,72 @@ export const StaffPage: React.FC<StaffPageProps> = ({ user }) => {
         {/* 12-Column Staff Table matching Image 2 */}
         {/* Staff table scrolls inside its own box (both ways), header row pinned at the top and
             footer row at the bottom, as on live */}
-        <div className="overflow-auto max-h-[calc(100vh-230px)] min-h-[240px]">
+        {/* Phone: one card per staff member — the same data; Edit / Activate-Deactivate / Delete
+            (the Action menu's items) as buttons, and the Active badge switches it as in the table */}
+        <div className="md:hidden overflow-y-auto max-h-[calc(100dvh-210px)] min-h-[240px] bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading && staffList.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 text-xs">Loading staff records...</div>
+          ) : filteredStaff.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 text-xs">No staff records found.</div>
+          ) : filteredStaff.map((s, idx) => (
+            <div key={s.id} className={`rounded-xl border shadow-sm p-3 text-xs ${s.isActive ? 'bg-white border-slate-200' : 'bg-[#fff1f2] border-[#fda4af]'}`}>
+              <div className="flex items-start gap-2">
+                <span className="mt-px h-5 min-w-7 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-extrabold text-[13.5px] uppercase tracking-tight leading-tight text-slate-900">{s.fullName || s.partyName}</div>
+                  <div className="mt-0.5 text-[10.5px] text-slate-500 uppercase">
+                    <span className="font-bold text-[#1e4fa3]">{s.role || s.designation}</span> · <span className="font-mono">{s.username || 'NONE'}</span>
+                  </div>
+                </div>
+                <span onClick={() => handleToggleActive(s.id)} title="Tap to change active status"
+                  className={`shrink-0 px-2 py-1 rounded-md text-[10px] font-bold uppercase cursor-pointer active:scale-95 ${s.isActive ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>
+                  {s.isActive ? 'Active' : 'Inactive'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">W-Mode</div>
+                  <div className="font-semibold text-slate-800 uppercase truncate">{s.wMode || 'NONE'}</div>
+                </div>
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">Agent</div>
+                  <div className="font-semibold text-slate-800 uppercase truncate">{s.agent || '-'}</div>
+                </div>
+              </div>
+              <div className="mt-2 flex flex-col gap-1 text-[11px] text-slate-700">
+                <span className="flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  {s.mobile ? <a href={`tel:${s.mobile}`} className="font-mono text-[#1e4fa3]">{s.mobile}</a> : <span className="font-mono">-</span>}
+                </span>
+                <span className="flex items-start gap-1.5 uppercase">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-px" />
+                  <span className="min-w-0 break-words">{s.address || '-'}</span>
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80">
+                <div className="flex-1 min-w-0 text-[10px] font-mono text-slate-500 truncate">
+                  <span className="font-semibold text-slate-700 uppercase">{s.updatedBy || 'A100'}</span> · {formatStaffDate(s.updatedAt)}
+                </div>
+                <button type="button" onClick={() => openEditModal(s)} title="Edit"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#1e4fa3] hover:bg-[#173f84] text-white rounded-lg text-[11px] font-bold shadow-xs">
+                  <Edit2 className="w-3 h-3" /> Edit
+                </button>
+                <button type="button" onClick={() => handleToggleActive(s.id)} title={s.isActive ? 'Deactivate' : 'Activate'}
+                  className="p-1.5 rounded-lg bg-[#eef2fb] text-[#1e4fa3] hover:bg-[#e0e7f7]" aria-label={s.isActive ? 'Deactivate' : 'Activate'}>
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+                {canDeleteStaff && (
+                  <button type="button" onClick={() => handleDeleteStaff(s.id, s.fullName)} title="Delete"
+                    className="p-1.5 rounded-lg bg-[#fee2e2] text-[#b91c1c] hover:bg-[#fecaca]" aria-label="Delete">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-auto max-h-[calc(100vh-230px)] min-h-[240px]">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

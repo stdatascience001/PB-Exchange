@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useLayoutEffect } from 're
 import { ShiftDto, UserSession, LedgerDto } from '@pb/types';
 import { apiRequest } from '../api/client.js';
 import { displayNumber } from '../utils/entryDisplay.js';
-import { X } from 'lucide-react';
+import { X, Search as SearchIcon, CheckCircle2, LayoutGrid, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { TransactionItem } from './TransactionListPage.js';
 import { JantriViewModal } from '../components/JantriViewModal.js';
@@ -560,6 +560,16 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows.map(t => t.id).join(','), list]);
 
+  // Phone (below 768 px): stacked filters, a card per slip and the two buttons at the top —
+  // same handlers; the desktop layout is unchanged
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const on = () => setIsPhone(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   // Full-screen list: the page is exactly as tall as the room left under the header (measured, so
   // a taller / shorter header never pushes it past the screen) — the list then fills it all
   const pageRef = useRef<HTMLDivElement>(null);
@@ -580,21 +590,27 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
   return (
     <div
       ref={pageRef}
-      style={pageHeight ? { height: pageHeight, maxHeight: pageHeight } : undefined}
-      className="h-[calc(100vh-82px)] max-h-[calc(100vh-82px)] min-h-[520px] bg-[#eaedf2] p-2 sm:p-2.5 flex flex-col justify-between text-slate-800 select-none font-sans text-xs overflow-hidden"
+      style={pageHeight && !isPhone ? { height: pageHeight, maxHeight: pageHeight } : undefined}
+      className={isPhone
+        ? 'min-h-full bg-[#eef1f6] flex flex-col text-slate-800 select-none font-sans text-xs'
+        : 'h-[calc(100vh-82px)] max-h-[calc(100vh-82px)] min-h-[520px] bg-[#eaedf2] p-2 sm:p-2.5 flex flex-col justify-between text-slate-800 select-none font-sans text-xs overflow-hidden'}
     >
       {/* Outer Card matching pbmax1.com Live Screenshot 1 & 2 */}
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1 min-h-0">
-        
+      <div className={isPhone ? 'flex flex-col' : 'bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1 min-h-0'}>
+
         {/* Subheader Filter Bar matching Screenshot 1 (Live Trans-Audit) & Screenshot 2 (Declare Trans-Audit) */}
-        <form onSubmit={handleSearchSubmit} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white flex-shrink-0">
-          <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">
+        {/* (phone: a card — title + count, the same filters two by two, Search (F5) full width) */}
+        <form onSubmit={handleSearchSubmit} className={isPhone
+          ? 'm-2 mb-0 p-3 grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm [&_select]:w-full [&_select]:!py-2 [&_select]:!rounded-lg [&_select]:!bg-[#f1f4fa]'
+          : 'p-2 sm:p-2.5 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white flex-shrink-0'}>
+          <span className={isPhone ? 'col-span-2 flex items-center justify-between gap-2 font-extrabold text-[17px] text-[#152847] tracking-tight' : 'font-bold text-sm text-slate-900 tracking-tight mr-1'}>
             {isDaraAudit ? 'Declare Dara Audit' : isDeclareMode ? 'Declare Trans-Audit' : 'Live Trans-Audit'}
+            {isPhone && <span className="font-mono font-semibold text-[11px] text-slate-500 tracking-normal">{rows.length} slip{rows.length === 1 ? '' : 's'}</span>}
           </span>
 
           {/* Shift selector with soft yellow background */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">Shift</span>
+          <div className={isPhone ? 'flex flex-col gap-1 min-w-0 [&>div]:py-1.5 [&>div]:rounded-lg [&>div]:justify-center' : 'flex items-center gap-1.5'}>
+            <span className={isPhone ? 'text-slate-600 font-semibold text-[11px]' : 'text-slate-600 font-medium text-xs'}>Shift</span>
             <select
               id="audit-shift"
               value={selectedShiftId}
@@ -619,8 +635,8 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
 
           {/* Date Box: Displayed specifically on Declare Trans-Audit matching Screenshot 2 */}
           {isDeclareMode && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-600 font-medium text-xs">Date</span>
+            <div className={isPhone ? 'flex flex-col gap-1 min-w-0 [&>div]:py-1.5 [&>div]:rounded-lg [&>div]:justify-center' : 'flex items-center gap-1.5'}>
+              <span className={isPhone ? 'text-slate-600 font-semibold text-[11px]' : 'text-slate-600 font-medium text-xs'}>Date</span>
               {/* DD / MM / YYYY; the list follows the picked day */}
               <DateDMYInput
                 value={declareDate}
@@ -632,7 +648,8 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
           )}
 
           {/* Search Party Input */}
-          <div className="relative">
+          <div className={isPhone ? 'relative col-span-2' : 'relative'}>
+            {isPhone && <SearchIcon className="w-4 h-4 absolute left-3 top-5 -translate-y-1/2 text-slate-500 pointer-events-none" />}
             <input
               id="audit-search-party"
               type="text"
@@ -647,13 +664,15 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
               onKeyDown={handlePartyKeyDown}
               autoComplete="off"
               placeholder="SEARCH PARTY..."
-              className="w-36 sm:w-44 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs text-slate-900 focus:outline-none focus:border-blue-500 uppercase placeholder:text-slate-400 font-semibold"
+              className={isPhone
+                ? 'w-full pl-9 pr-3 py-2.5 bg-[#f1f4fa] border border-slate-200 rounded-xl text-[12.5px] text-slate-900 focus:outline-none focus:border-blue-500 uppercase placeholder:text-slate-400 font-semibold'
+                : 'w-36 sm:w-44 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs text-slate-900 focus:outline-none focus:border-blue-500 uppercase placeholder:text-slate-400 font-semibold'}
             />
             {/* Party names from the ledger master that start with the typed text */}
             {showPartyList && partySuggestions.length > 0 && (
               <div
                 ref={partyListRef}
-                className="absolute left-0 top-full mt-0.5 w-56 max-h-48 overflow-y-auto bg-white border border-slate-400 rounded-xs shadow-lg z-40"
+                className={`absolute left-0 top-full mt-0.5 ${isPhone ? 'w-full' : 'w-56'} max-h-48 overflow-y-auto bg-white border border-slate-400 rounded-xs shadow-lg z-40`}
               >
                 {partySuggestions.map((p, i) => (
                   <div
@@ -673,8 +692,8 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
           </div>
 
           {/* Status Dropdown (NOT-AUDIT / VALID / MISTAKE / ALL) */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">Status</span>
+          <div className={isPhone ? 'flex flex-col gap-1 min-w-0 [&>div]:py-1.5 [&>div]:rounded-lg [&>div]:justify-center' : 'flex items-center gap-1.5'}>
+            <span className={isPhone ? 'text-slate-600 font-semibold text-[11px]' : 'text-slate-600 font-medium text-xs'}>Status</span>
             <select
               id="audit-status"
               value={selectedStatus}
@@ -698,8 +717,8 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
 
           {/* Declare Dara Audit only: O-Dara / O-Akhar filter (default O-DARA - O-AKHAR) */}
           {isDeclareMode && isDaraAudit && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-600 font-medium text-xs">Open</span>
+            <div className={isPhone ? 'flex flex-col gap-1 min-w-0 [&>div]:py-1.5 [&>div]:rounded-lg [&>div]:justify-center' : 'flex items-center gap-1.5'}>
+              <span className={isPhone ? 'text-slate-600 font-semibold text-[11px]' : 'text-slate-600 font-medium text-xs'}>Open</span>
               <select
                 id="audit-open-filter"
                 value={openFilter}
@@ -725,8 +744,8 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
 
           {/* Declare Dara Audit only: one row per party (default) or every slip */}
           {isDeclareMode && isDaraAudit && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-600 font-medium text-xs">Entry</span>
+            <div className={isPhone ? 'flex flex-col gap-1 min-w-0 [&>div]:py-1.5 [&>div]:rounded-lg [&>div]:justify-center' : 'flex items-center gap-1.5'}>
+              <span className={isPhone ? 'text-slate-600 font-semibold text-[11px]' : 'text-slate-600 font-medium text-xs'}>Entry</span>
               <select
                 id="audit-entry-view"
                 value={entryView}
@@ -749,7 +768,9 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
           <button
             id="audit-search-btn"
             type="submit"
-            className="px-4 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors cursor-pointer outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#00897b] inline-flex items-center gap-1.5"
+            className={isPhone
+              ? 'col-span-2 py-2.5 bg-[#00897b] active:bg-[#00695c] text-white font-bold text-[12.5px] rounded-xl shadow-xs outline-none inline-flex items-center justify-center gap-1.5'
+              : 'px-4 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors cursor-pointer outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#00897b] inline-flex items-center gap-1.5'}
           >
             Search (F5)
             {/* Spinner while the search runs, as live */}
@@ -757,10 +778,95 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
               <span className="inline-block h-3 w-3 rounded-full border-2 border-white/80 border-t-transparent animate-spin" />
             )}
           </button>
+          {isPhone && (
+            <>
+              <button type="button" onClick={openPartyWise}
+                className="py-2.5 rounded-xl bg-[#d1fae5] active:bg-[#a7f3d0] text-[#065f46] font-bold text-[12.5px] flex items-center justify-center gap-1.5">
+                <Users className="w-4 h-4" /> Party Wise
+              </button>
+              <button type="button" onClick={() => setShowJantriModal(true)}
+                className="py-2.5 rounded-xl bg-[#dbe6fb] active:bg-[#c7d7f5] text-[#1e3a8a] font-bold text-[12.5px] flex items-center justify-center gap-1.5">
+                <LayoutGrid className="w-4 h-4" /> Jantri (F3)
+              </button>
+            </>
+          )}
         </form>
 
+        {/* Phone: summary bar, then a card per slip — tap = select; View = its numbers in Jantri View;
+            Valid / Mistake as on the table rows */}
+        {isPhone && (
+          <div className="p-2 flex flex-col gap-2">
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span className="text-[11.5px] font-semibold">Entries: <span className="font-mono font-bold">{rows.length}</span></span>
+              {isDaraAudit && (
+                <span className="text-[11px] font-semibold text-white/80">O-Dara <span className="font-mono font-bold text-white">{openTotals.oDara.toLocaleString('en-IN')}</span> · O-Akhar <span className="font-mono font-bold text-white">{openTotals.oAkhar.toLocaleString('en-IN')}</span></span>
+              )}
+              <span className="text-[11.5px] font-semibold">Total: <span className="font-mono font-extrabold text-[15px] ml-1">{totalSum.toLocaleString('en-IN')}</span></span>
+            </div>
+            {loading ? (
+              <div className="py-12 text-center text-slate-400 font-medium">Loading audit transactions...</div>
+            ) : rows.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 font-medium">No transactions pending audit for this filter.</div>
+            ) : rows.map((tx, idx) => {
+              const isSelected = selectedTx?.id === tx.id;
+              const open = isDaraAudit ? openOf(tx) : null;
+              const edited = tx.mistakeEdited || (isDeclareMode && tx.isEdited);
+              return (
+                <div key={tx.id} onClick={() => setSelectedTx(tx)}
+                  className={`rounded-2xl border shadow-sm p-3 cursor-pointer ${isSelected ? 'bg-[#f5f8ff] border-[#93c5fd]' : 'bg-white border-slate-200'}`}>
+                  <div className="flex items-center gap-2">
+                    {tx.isD
+                      ? <CheckCircle2 className="w-[18px] h-[18px] text-white fill-[#0284c7] shrink-0" />
+                      : <span className="w-[16px] h-[16px] rounded-full border-2 border-sky-400 shrink-0" />}
+                    <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                    <div className="flex-1 min-w-0 font-extrabold text-[14px] text-slate-900 uppercase tracking-tight leading-tight">
+                      {tx.partyName}
+                      {tx.reAudit && (
+                        <span className="ml-1.5 inline-block align-middle px-1.5 py-0.5 bg-[#c9a227] text-white text-[9px] font-semibold normal-case tracking-normal rounded-sm">Re-Audit</span>
+                      )}
+                    </div>
+                    <span className="shrink-0 max-w-[40%] truncate px-2 py-0.5 rounded-full bg-[#dbe6fb] text-[#1e3a8a] text-[10px] font-bold uppercase">{tx.shiftName}</span>
+                  </div>
+                  <div className={`grid ${open ? 'grid-cols-4' : 'grid-cols-3'} gap-1.5 mt-2.5`}>
+                    <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">Rate</div>
+                      <div className="font-mono text-[10.5px] text-slate-800 break-all leading-tight">{tx.rateStr || '90/10-9/10'}</div>
+                    </div>
+                    {open && (
+                      <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                        <div className="text-[9.5px] text-slate-500">O-Dara / O-Akhar</div>
+                        <div className="font-mono text-[11px] font-bold text-slate-800 leading-tight">{open.oDara.toLocaleString('en-IN')} / {open.oAkhar.toLocaleString('en-IN')}</div>
+                      </div>
+                    )}
+                    <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">Amount</div>
+                      <div className="font-mono font-extrabold text-[13px] text-[#1e3a8a]">{tx.totalAmount.toLocaleString('en-IN')}</div>
+                    </div>
+                    <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">Added</div>
+                      <div className="font-mono text-[10px] text-slate-800 leading-tight">{formatAuditDateTime(tx.createdAt)}</div>
+                      <div className="text-[9px] font-bold text-slate-500 uppercase truncate">{tx.addedBy || 'SYSTEM'}</div>
+                    </div>
+                  </div>
+                  <div className={`mt-2 font-mono text-[10.5px] ${edited ? 'text-red-600' : 'text-slate-600'}`}>
+                    Updated: <span className="font-bold uppercase">{tx.updatedBy || tx.addedBy || 'SYSTEM'}</span> · {formatAuditDateTime(tx.updatedAt || tx.createdAt)}
+                  </div>
+                  <div className="mt-2.5 pt-2.5 border-t border-slate-200/80 grid grid-cols-3 gap-1.5">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); setViewingTx(tx); setSelectedTx(tx); setShowJantriModal(true); }}
+                      className="py-1.5 rounded-lg bg-[#1e3a8a] active:bg-[#172f70] text-white text-[11px] font-bold">View</button>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); handleAuditAction(tx.id, 'VALID'); }}
+                      className="py-1.5 rounded-lg bg-[#e0f2fe] active:bg-[#bae6fd] text-[#0369a1] text-[11px] font-bold">Valid</button>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); setMistakeTxId(tx.id); }}
+                      className="py-1.5 rounded-lg bg-[#fee2e2] active:bg-[#fecaca] text-[#b91c1c] text-[11px] font-bold">Mistake</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* Dual-Pane Section: Left 9-Column Table, Right Party Numbers Panel */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden border-b border-slate-300">
+        <div className={`${isPhone ? 'hidden' : 'flex'} flex-1 min-h-0 flex-col lg:flex-row overflow-hidden border-b border-slate-300`}>
           
           {/* LEFT: Main 9-Column Table with Vertical Scrollbar */}
           <div className="flex-1 min-h-0 overflow-y-scroll overflow-x-auto border-r border-slate-300 relative pbmax-table-scrollbar">
@@ -981,8 +1087,8 @@ export const TransactionAuditPage: React.FC<TransactionAuditPageProps> = ({
           </div>
         </div>
 
-        {/* Bottom Action Bar matching Screenshot 1 & 2 */}
-        <div className="p-2 sm:p-2.5 bg-[#eaedf2] flex flex-wrap items-center justify-end gap-2 border-t border-slate-300">
+        {/* Bottom Action Bar matching Screenshot 1 & 2 (on phone: in the filter card) */}
+        <div className={`${isPhone ? 'hidden' : 'flex'} p-2 sm:p-2.5 bg-[#eaedf2] flex-wrap items-center justify-end gap-2 border-t border-slate-300`}>
           <button
             type="button"
             onClick={openPartyWise}

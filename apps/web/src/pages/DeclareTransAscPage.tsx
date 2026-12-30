@@ -121,25 +121,31 @@ export const DeclareTransAscPage: React.FC<DeclareTransAscPageProps> = ({ shifts
   };
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">{PAGE_TITLE}</span>
-            <label htmlFor="dasc-shift" className="font-semibold text-[13px] text-slate-700 ml-4 mr-1">Shift</label>
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
+        {/* Phone (below md): a card — title, Shift | Date, Amount, Search | Excel — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="col-span-2 grid grid-cols-2 gap-2.5 md:flex md:flex-wrap md:items-center">
+            <span className="col-span-2 font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2">{PAGE_TITLE}</span>
+            <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 min-w-0 md:contents">
+            <label htmlFor="dasc-shift" className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs md:font-semibold md:text-[13px] md:text-slate-700 md:ml-4 md:mr-1">Shift</label>
             <select
               id="dasc-shift"
               value={shiftId}
               onChange={(e) => setShiftId(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusDasc('dasc-from-dd'); } }}
-              className="px-3 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 cursor-pointer min-w-32 shadow-xs"
+              className="px-3 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 cursor-pointer min-w-0 md:min-w-32 shadow-xs"
             >
               {availableShifts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
+            </div>
             {/* DD / MM / YYYY as live; still sends YYYY-MM-DD. One Date as live — To stays hidden */}
-            <span className="font-semibold text-[13px] text-slate-700 ml-4 mr-1">Date</span>
+            <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 min-w-0 md:contents [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs md:font-semibold md:text-[13px] md:text-slate-700 md:ml-4 md:mr-1">Date</span>
             <DateDMYInput value={fromDate} onChange={handleDateChange} idPrefix="dasc-from" onEnterFromYear={() => focusDasc('dasc-amount')} />
-            <label htmlFor="dasc-amount" className="font-semibold text-[13px] text-slate-700 ml-4 mr-1">Amount</label>
+            </div>
+            <div className="col-span-2 flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 min-w-0 md:contents">
+            <label htmlFor="dasc-amount" className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs md:font-semibold md:text-[13px] md:text-slate-700 md:ml-4 md:mr-1">Amount</label>
             <input
               id="dasc-amount"
               type="number"
@@ -147,26 +153,66 @@ export const DeclareTransAscPage: React.FC<DeclareTransAscPageProps> = ({ shifts
               onChange={(e) => setMinAmount(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusDasc('dasc-search-btn'); } }}
               placeholder="ABOVE"
-              className="w-24 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs text-slate-900 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 placeholder:text-slate-400 font-semibold"
+              className="w-full md:w-24 px-2.5 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs text-slate-900 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 placeholder:text-slate-400 font-semibold"
             />
+            </div>
             <button
               id="dasc-search-btn"
               type="submit"
               disabled={loading}
-              className="ml-4 px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5"
+              className="md:ml-4 col-span-2 md:col-auto px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5"
             >
               Search
               {/* Spinner while the report loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
         {/* Scrolls inside its own box with the header and the total row pinned, as on live */}
-        <div className="overflow-auto flex-1 max-h-[calc(100vh-200px)] pbmax-table-scrollbar">
+        {/* Phone: summary bar (rows, Sale, P&L) and a card per row (Party, Number, Sale, P&L, Rate, S-Hissa, O-Hissa) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : list.length === 0 ? (
+            <div className="py-14 px-4 text-center text-slate-400 font-medium">No entries found for this filter.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span className="text-[11.5px] font-semibold">Rows: <span className="font-mono font-bold">{list.length}</span></span>
+              <span className="text-[11.5px] font-semibold">Sale: <span className="font-mono font-bold">{Math.round(list.reduce((t, r) => t + (r.sale || 0), 0))}</span></span>
+              <span className="text-[11.5px] font-semibold">P&amp;L: <span className="font-mono font-extrabold text-[14px]">{Math.round(list.reduce((t, r) => t + (r.pnlAmount || 0), 0))}</span></span>
+            </div>
+            {list.map((r, idx) => (
+              <div key={r.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-center gap-2">
+                  <span className="h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0 font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.partyName}</div>
+                  <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#dbe6fb] text-[#1e3a8a] font-mono font-extrabold text-[13px]">{r.numberValue}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                    <div className="text-[9.5px] text-slate-500">Sale</div>
+                    <div className="font-mono font-bold text-[13px] text-slate-900">{r.sale.toLocaleString('en-IN')}</div>
+                  </div>
+                  <div className={`rounded-lg px-2 py-1.5 ${r.pnlAmount >= 0 ? 'bg-[#dcfce7]' : 'bg-[#fee2e2]'}`}>
+                    <div className="text-[9.5px] text-slate-500">P&amp;L Amount</div>
+                    <div className={`font-mono font-extrabold text-[13px] ${r.pnlAmount >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>{r.pnlAmount.toLocaleString('en-IN')}</div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 mt-1.5">
+                  <div className="rounded-lg px-2 py-1 bg-[#f1f4fa] text-center"><div className="text-[9px] text-slate-500">Rate</div><div className="font-mono text-[11.5px] font-semibold text-slate-800">{r.rate}</div></div>
+                  <div className="rounded-lg px-2 py-1 bg-[#f1f4fa] text-center"><div className="text-[9px] text-slate-500">S-Hissa</div><div className="font-mono text-[11.5px] font-semibold text-slate-800">{r.sHissa}</div></div>
+                  <div className="rounded-lg px-2 py-1 bg-[#f1f4fa] text-center"><div className="text-[9px] text-slate-500">O-Hissa</div><div className="font-mono text-[11.5px] font-semibold text-slate-800">{r.oHissa}</div></div>
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1 max-h-[calc(100vh-200px)] pbmax-table-scrollbar">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

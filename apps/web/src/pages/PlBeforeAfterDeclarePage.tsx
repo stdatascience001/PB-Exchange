@@ -109,37 +109,96 @@ export const PlBeforeAfterDeclarePage: React.FC<PlBeforeAfterDeclarePageProps> =
   };
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">P&amp;L Before-After Declare</span>
-            <span className="text-slate-600 font-medium">Shift</span>
+        {/* Phone (below md): title + count, Shift, From | To, Search (F5), Excel in a grid — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="col-span-2 grid grid-cols-2 gap-2.5 md:flex md:flex-wrap md:items-center [&>div]:justify-center md:[&>div]:justify-start [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="col-span-2 flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2">
+              P&amp;L Before-After Declare
+              {hasSearched && <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500">{rows.length} row{rows.length === 1 ? '' : 's'}</span>}
+            </span>
+            <label className="col-span-2 flex flex-col gap-1 md:contents">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Shift</span>
             <select
               id="plbad-shift"
               value={shiftId}
               onChange={(e) => setShiftId(e.target.value)}
               onKeyDown={enterTo('plbad-fromDate-dd')}
-              className="px-3 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 cursor-pointer min-w-32 shadow-xs"
+              className="px-3 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 cursor-pointer md:min-w-32 shadow-xs"
             >
               <option value="">-- ALL SHIFT --</option>
               {/* only the Active shifts (Master → Shift: Active), as the other shift pickers */}
               {shifts.filter(s => s.isActive !== false).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
+            </label>
             <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="plbad-fromDate" separator="-" onEnterFromYear={() => focusById('plbad-toDate-dd')} />
             <DateDMYInput value={toDate} onChange={setToDate} idPrefix="plbad-toDate" separator="-" onEnterFromYear={() => focusById('plbad-search-btn')} />
-            <button id="plbad-search-btn" type="submit" disabled={loading} className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+            <button id="plbad-search-btn" type="submit" disabled={loading} className="col-span-2 md:col-auto px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
               Search (F5)
               {/* Spinner while the list loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-x-auto flex-1">
+        {/* Phone: S-Diff / PL-Diff totals, then a card per declared shift (Date, Shift, Result,
+            Sale before / after / diff, P&L before / after / diff) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="text-[11.5px] font-semibold">S-Diff: <span className="font-mono font-extrabold text-[14px]">{fmt(totalSaleDiff)}</span></span>
+            <span className="text-[11.5px] font-semibold">PL-Diff: <span className="font-mono font-extrabold text-[14px]">{fmt(totalPlDiff)}</span></span>
+          </div>
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Pick the shift and dates, then tap Search.</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No declared shifts found for this filter.</div>
+          ) : rows.map((r, idx) => (
+            <div key={`${r.date}-${r.shiftName}`} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+              <div className="flex items-start gap-2">
+                <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.shiftName}</div>
+                  <div className="font-mono text-[10.5px] text-slate-500">{r.date.split('-').reverse().join('-')}</div>
+                </div>
+                <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#dbe6fb] text-[#1e3a8a] text-[11px] font-bold font-mono">Result {r.result}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">S-Before</div>
+                  <div className="font-mono text-[11.5px] font-semibold text-slate-800">{fmt(r.saleBefore)}</div>
+                </div>
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">S-After</div>
+                  <div className="font-mono text-[11.5px] font-semibold text-slate-800">{fmt(r.saleAfter)}</div>
+                </div>
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">S-Diff</div>
+                  <div className="font-mono text-[11.5px] font-bold text-slate-900">{fmt(r.saleDiff)}</div>
+                </div>
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">PL-Before</div>
+                  <div className={`font-mono text-[11.5px] font-bold ${r.plBefore >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>{fmt(r.plBefore)}</div>
+                </div>
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">PL-After</div>
+                  <div className={`font-mono text-[11.5px] font-bold ${r.plAfter >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>{fmt(r.plAfter)}</div>
+                </div>
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">PL-Diff</div>
+                  <div className="font-mono text-[11.5px] font-bold text-slate-900">{fmt(r.plDiff)}</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

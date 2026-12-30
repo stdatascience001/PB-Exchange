@@ -111,17 +111,22 @@ export const LimitBalanceReportPage: React.FC = () => {
   const td = 'py-2 px-3 text-right font-semibold text-slate-700 border-r border-slate-200';
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-4 border-b border-slate-200 bg-white">
-          <span className="font-bold text-sm text-slate-700 tracking-tight mx-3">{PAGE_TITLE}</span>
+        {/* Phone (below md): title + count, Filter | Search Party, Search | Excel — same fields and ids
+            (order-* only re-orders them on the phone grid) */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5 md:gap-4 border-b border-slate-200 bg-white">
+          <span className="col-span-2 max-md:order-1 flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-700 tracking-tight md:mx-3">
+            {PAGE_TITLE}
+            <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500 tracking-normal">{rows.length} part{rows.length === 1 ? 'y' : 'ies'}</span>
+          </span>
           {/* Live: the page opens with Search focused, so Enter runs it straight away; a spinner
               shows on it while the list loads */}
-          <button id="limit-search-btn" type="submit" autoFocus disabled={loading} className="px-10 py-1.5 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded-xs shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+          <button id="limit-search-btn" type="submit" autoFocus disabled={loading} className="max-md:order-4 px-10 py-2.5 md:py-1.5 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded-xs shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
             Search
             {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
           </button>
-          <span className="text-slate-600 font-semibold text-[11px] ml-4">Filter</span>
+          <span className="hidden md:inline text-slate-600 font-semibold text-[11px] ml-4">Filter</span>
           <select
             value={filter}
             onChange={(e) => setFilter(e.target.value as FilterMode)}
@@ -132,7 +137,8 @@ export const LimitBalanceReportPage: React.FC = () => {
                 document.getElementById('limit-search-btn')?.focus();
               }
             }}
-            className="w-32 px-2.5 py-1 bg-[#fde68a] border border-amber-300 rounded-xs text-xs font-bold text-slate-900 cursor-pointer focus:outline-none"
+            title="Filter"
+            className="max-md:order-2 w-full md:w-32 px-2.5 py-2 md:py-1 bg-[#fde68a] border border-amber-300 rounded-lg md:rounded-xs text-xs font-bold text-slate-900 cursor-pointer focus:outline-none"
           >
             <option value="ALL">All</option>
             <option value="SUFFICIENT">Sufficient</option>
@@ -151,14 +157,51 @@ export const LimitBalanceReportPage: React.FC = () => {
               }
             }}
             placeholder="SEARCH PARTY..."
-            className="w-64 px-2.5 py-1 bg-white border border-slate-300 rounded-xs text-xs font-semibold text-slate-900 uppercase placeholder:text-slate-400 focus:outline-none focus:bg-[#fde68a] focus:border-amber-300"
+            className="max-md:order-3 w-full md:w-64 min-w-0 px-2.5 py-2 md:py-1 bg-[#f1f4fa] md:bg-white border border-slate-300 rounded-lg md:rounded-xs text-xs font-semibold text-slate-900 uppercase placeholder:text-slate-400 focus:outline-none focus:bg-[#fde68a] focus:border-amber-300"
           />
-          <button type="button" onClick={handleExportExcel} className="ml-auto px-6 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded-xs shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="max-md:order-5 md:ml-auto px-6 py-2.5 md:py-1.5 bg-[#15803d] md:bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded-xs shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-auto flex-1 max-h-[calc(100vh-190px)]">
+        {/* Phone: totals bar, then a card per party (Balance, Limit, TransConsum, FinalLimit + status) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : rows.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 font-medium">{list.length ? 'No party matches this filter.' : 'Tap Search to load the list.'}</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+              <div><span className="text-white/60">Balance </span><span className="font-mono font-bold">{fmt(totals.balance)}</span></div>
+              <div className="text-right"><span className="text-white/60">Limit </span><span className="font-mono font-bold">{fmt(totals.limit)}</span></div>
+              <div><span className="text-white/60">TransConsum </span><span className="font-mono font-bold">{fmt(totals.transConsum)}</span></div>
+              <div className="text-right"><span className="text-white/60">FinalLimit </span><span className="font-mono font-extrabold">{fmt(totals.finalLimit)}</span></div>
+            </div>
+            {rows.map((r, idx) => (
+              <div key={r.ledgerId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0 font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.partyName}</div>
+                  {r.status && (
+                    <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'SUFFICIENT' ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>
+                      {r.status === 'SUFFICIENT' ? 'Sufficient' : r.status === 'INSUFFICIENT' ? 'Insufficient' : r.status}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+                  {([['Balance', r.balance], ['Limit', r.limit], ['TransConsum', r.transConsum], ['FinalLimit', r.finalLimit]] as const).map(([k, v]) => (
+                    <div key={k} className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">{k}</div>
+                      <div className={`font-mono text-[12.5px] font-bold ${k === 'FinalLimit' ? (v < 0 ? 'text-rose-700' : 'text-emerald-800') : 'text-slate-800'}`}>{fmt(v)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1 max-h-[calc(100vh-190px)]">
           <table className="w-full text-left text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

@@ -279,18 +279,22 @@ export const HvsProcessPage: React.FC<HvsProcessPageProps> = ({ onNavigate }) =>
   const td = 'py-2 px-3 font-semibold text-slate-700 border-r border-slate-200';
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 p-2.5 flex flex-wrap items-center gap-2.5">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
+      {/* Phone (below md): Back + title, Month | Year, Load Data, Agent, Excel in a grid — same fields and ids */}
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5">
+        <div className="col-span-2 flex items-center gap-2 md:contents">
         <button type="button" onClick={() => onNavigate && onNavigate('dashboard')} className="p-1 text-slate-800 hover:bg-slate-100 rounded">
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">HVS Process</span>
+        <span className="font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-1">HVS Process</span>
+        {loaded && <span className="md:hidden ml-auto font-mono font-semibold text-[11px] text-slate-500">{rows.length} part{rows.length === 1 ? 'y' : 'ies'}</span>}
+        </div>
 
-        <span className="font-bold text-sm text-slate-900">Month</span>
-        <select id="hvs-month" value={month} onChange={(e) => setMonth(e.target.value)} onKeyDown={enterTo('hvs-year')} className="px-2 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400">
+        <span className="col-span-2 md:col-auto font-semibold md:font-bold text-[11px] md:text-sm text-slate-600 md:text-slate-900 -mb-1.5 md:mb-0">Month</span>
+        <select id="hvs-month" value={month} onChange={(e) => setMonth(e.target.value)} onKeyDown={enterTo('hvs-year')} className="max-md:py-2 max-md:rounded-lg px-2 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400">
           {Object.keys(MONTH_INDEX).map(m => <option key={m} value={m}>{m}</option>)}
         </select>
-        <select id="hvs-year" value={year} onChange={(e) => setYear(parseInt(e.target.value, 10))} onKeyDown={enterTo('hvs-load-btn')} className="px-2 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400">
+        <select id="hvs-year" value={year} onChange={(e) => setYear(parseInt(e.target.value, 10))} onKeyDown={enterTo('hvs-load-btn')} className="max-md:py-2 max-md:rounded-lg px-2 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400">
           {HVS_YEARS.map(y => <option key={y} value={y}>{y}</option>)}
         </select>
 
@@ -298,29 +302,89 @@ export const HvsProcessPage: React.FC<HvsProcessPageProps> = ({ onNavigate }) =>
           id="hvs-load-btn"
           type="button"
           onClick={handleLoadData}
-          className="px-4 py-1.5 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-xs rounded shadow-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+          className="col-span-2 md:col-auto max-md:py-2.5 max-md:rounded-xl max-md:text-[12.5px] px-4 py-1.5 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-xs rounded shadow-xs focus:outline-none focus:ring-2 focus:ring-amber-400 inline-flex items-center justify-center gap-1.5"
         >
           Load Data
+          {/* phone: the spinner sits in the button */}
+          {loading && <span className="md:hidden inline-block h-3 w-3 rounded-full border-2 border-white/80 border-t-transparent animate-spin" />}
         </button>
         {/* Spinner beside Load Data while the month loads, as on live */}
-        {loading && <span className="inline-block h-3.5 w-3.5 rounded-full border-2 border-slate-500 border-t-transparent animate-spin" />}
+        {loading && <span className="hidden md:inline-block h-3.5 w-3.5 rounded-full border-2 border-slate-500 border-t-transparent animate-spin" />}
 
         <select
           value={agentId}
           onChange={(e) => setAgentId(e.target.value ? parseInt(e.target.value, 10) : '')}
-          className="px-2 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase"
+          className="col-span-2 md:col-auto max-md:py-2 max-md:rounded-lg px-2 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase"
         >
           <option value="">-- ALL AGENT --</option>
           {agents.map(a => <option key={a.id} value={a.id}>{a.agentName}</option>)}
         </select>
 
-        <button type="button" onClick={handleExportExcel} className="ml-auto px-4 py-1 bg-[#15803d] hover:bg-[#166534] text-white font-bold text-xs rounded shadow-xs">
+        <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto md:ml-auto max-md:py-2.5 max-md:rounded-xl max-md:text-[12.5px] px-4 py-1 bg-[#15803d] hover:bg-[#166534] text-white font-bold text-xs rounded shadow-xs">
           Excel
         </button>
       </div>
 
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col">
-        <div className="overflow-auto flex-1 max-h-[calc(100vh-230px)]">
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col">
+        {/* Phone: totals bar + "tick all", then a card per party (tick, name = HP parties popup,
+            Agent, Mobile, P&L, HP-Amt, Vapsi-Amt, Total, Closing, T-Settle-Amt) */}
+        <div className="md:hidden bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !loaded ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Choose Month/Year and click Load Data.</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No records found for this period.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 text-[11.5px] font-semibold">
+                  <input type="checkbox" className="w-4 h-4" checked={rows.length > 0 && checked.size === rows.length} onChange={toggleAll} />
+                  Tick all ({checked.size}/{rows.length})
+                </label>
+                <span className="text-[11.5px] font-semibold">T-Settle: <span className="font-mono font-extrabold text-[14px]">{fmt(totals.tSettleAmt)}</span></span>
+              </div>
+              <div className="grid grid-cols-3 gap-x-2 gap-y-0.5 text-[10.5px] text-white/80">
+                <span>P&amp;L <span className="font-mono font-bold text-white">{fmt(totals.pnl)}</span></span>
+                <span>HP <span className="font-mono font-bold text-white">{fmt(totals.hpAmt)}</span></span>
+                <span>Vapsi <span className="font-mono font-bold text-white">{fmt(totals.vapsiAmt)}</span></span>
+                <span>Total <span className="font-mono font-bold text-white">{fmt(totals.total)}</span></span>
+                <span className="col-span-2">Closing <span className="font-mono font-bold text-white">{fmt(totals.closing)}</span></span>
+              </div>
+            </div>
+            {rows.map((r, idx) => {
+              const on = checked.has(r.partyId);
+              return (
+                <div key={r.partyId} className={`rounded-xl border shadow-sm p-3 ${on ? 'bg-[#f5f8ff] border-[#93c5fd]' : 'bg-white border-slate-200'}`}>
+                  <div className="flex items-start gap-2">
+                    <input type="checkbox" className="mt-0.5 w-4 h-4 shrink-0" checked={on} onChange={() => toggleCheck(r.partyId)} />
+                    <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                    <div className="flex-1 min-w-0">
+                      <button type="button" onClick={() => openDetail(r.partyId, r.partyName)} title="Show this party's HP parties"
+                        className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight text-left underline decoration-dotted decoration-slate-400 underline-offset-2">
+                        {r.partyName}
+                      </button>
+                      <div className="text-[10.5px] text-slate-500 uppercase">
+                        {r.agentName}{r.mobile ? <> · <a href={`tel:${r.mobile}`} className="font-mono normal-case text-[#1e4fa3]">{r.mobile}</a></> : null}
+                      </div>
+                    </div>
+                    <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10.5px] font-bold font-mono ${r.tSettleAmt >= 0 ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>{fmt(r.tSettleAmt)}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                    {([['P&L', r.pnl], ['HP-Amt', r.hpAmt], ['Vapsi-Amt', r.vapsiAmt], ['Total', r.total], ['Closing', r.closing], ['T-Settle', r.tSettleAmt]] as const).map(([k, v]) => (
+                      <div key={k} className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                        <div className="text-[9.5px] text-slate-500">{k}</div>
+                        <div className={`font-mono font-bold text-[11.5px] truncate ${v < 0 ? 'text-red-600' : 'text-slate-900'}`}>{fmt(v)}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1 max-h-[calc(100vh-230px)]">
           <table className="w-full text-left text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
@@ -390,16 +454,16 @@ export const HvsProcessPage: React.FC<HvsProcessPageProps> = ({ onNavigate }) =>
           </table>
         </div>
 
-        <div className="border-t border-slate-300 p-2.5 flex flex-wrap items-end gap-3 bg-white">
-          <div>
-            <label className="block text-slate-600 font-semibold mb-1">Date</label>
+        <div className="border-t border-slate-300 p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-end gap-3 bg-white">
+          <div className="max-md:[&>div]:py-2 max-md:[&>div]:justify-center max-md:[&>div]:rounded-lg">
+            <label className="block text-slate-600 font-semibold mb-1 max-md:text-[11px]">Date</label>
             <DateDMYInput value={processDate} onChange={setProcessDate} idPrefix="hvs-pdate" />
           </div>
           <button
             type="button"
             onClick={handleGoProcess}
             disabled={processing}
-            className="px-6 py-2 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold text-xs rounded shadow-xs disabled:opacity-50"
+            className="max-md:py-2.5 max-md:rounded-xl max-md:text-[12.5px] px-6 py-2 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold text-xs rounded shadow-xs disabled:opacity-50"
           >
             {processing ? 'Processing...' : 'Go-Process'}
           </button>
@@ -431,7 +495,41 @@ export const HvsProcessPage: React.FC<HvsProcessPageProps> = ({ onNavigate }) =>
                 Excel
               </button>
             </div>
-            <div className="overflow-auto p-1">
+            {/* Phone: a card per HP party */}
+            <div className="md:hidden overflow-auto p-2 flex flex-col gap-2 bg-[#f4f6fa]">
+              {detailLoading ? (
+                <div className="py-10 text-center text-slate-400 font-medium">Loading...</div>
+              ) : detailRows.length === 0 ? (
+                <div className="py-10 text-center text-slate-400 font-medium">Record not avaliable!</div>
+              ) : (<>
+                {detailRows.map((r, i) => (
+                  <div key={r.partyId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                    <div className="flex items-center gap-2">
+                      <span className="h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{i + 1}</span>
+                      <span className="flex-1 min-w-0 font-extrabold text-[13px] text-slate-900 uppercase leading-tight">{r.partyName}</span>
+                      <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#dbe6fb] text-[#1e3a8a] text-[10px] font-bold">HP {fmt(r.hpPct)}% · V {fmt(r.vapsiPct)}%</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 mt-2">
+                      {([['P&L', r.pnl], ['HP-Amt', r.hpAmt], ['Vapsi-Amt', r.vapsiAmt], ['Total', r.total], ['Closing', r.closing], ['T-Settle', r.tSettleAmt]] as const).map(([k, v]) => (
+                        <div key={k} className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                          <div className="text-[9.5px] text-slate-500">{k}</div>
+                          <div className={`font-mono font-bold text-[11.5px] truncate ${v < 0 ? 'text-red-600' : 'text-slate-900'}`}>{fmt(v)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                <div className="rounded-xl bg-[#152847] text-white px-3 py-2 grid grid-cols-3 gap-x-2 gap-y-0.5 text-[10.5px] text-white/80">
+                  <span>P&amp;L <span className="font-mono font-bold text-white">{fmt(detailTotals.pnl)}</span></span>
+                  <span>HP <span className="font-mono font-bold text-white">{fmt(detailTotals.hpAmt)}</span></span>
+                  <span>Vapsi <span className="font-mono font-bold text-white">{fmt(detailTotals.vapsiAmt)}</span></span>
+                  <span>Total <span className="font-mono font-bold text-white">{fmt(detailTotals.total)}</span></span>
+                  <span>Closing <span className="font-mono font-bold text-white">{fmt(detailTotals.closing)}</span></span>
+                  <span>T-Settle <span className="font-mono font-bold text-white">{fmt(detailTotals.tSettleAmt)}</span></span>
+                </div>
+              </>)}
+            </div>
+            <div className="hidden md:block overflow-auto p-1">
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="bg-[#152847] text-white font-bold text-[12px] whitespace-nowrap">

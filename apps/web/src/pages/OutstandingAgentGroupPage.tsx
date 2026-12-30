@@ -156,16 +156,20 @@ export const OutstandingAgentGroupPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">OutStanding Agent-Group</span>
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-600 font-medium">From</span>
+        {/* Phone (below md): title + count, From, Agents, Search, Excel stacked — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-1 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="grid grid-cols-1 gap-2 md:flex md:flex-wrap md:items-center md:gap-2.5">
+            <span className="flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2">
+              OutStanding Agent-Group
+              {hasSearched && <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500 tracking-normal">{rows.length} agent{rows.length === 1 ? '' : 's'}</span>}
+            </span>
+            <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+              <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">From</span>
               <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="agentgroup-fromDate" separator="-" onEnterFromYear={() => document.getElementById('agentgroup-agent')?.focus()} />
             </div>
-            <span className="text-slate-600 font-medium">Agents</span>
+            <span className="-mb-1 md:mb-0 text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Agents</span>
             <select
               id="agentgroup-agent"
               value={selectedAgent}
@@ -176,22 +180,63 @@ export const OutstandingAgentGroupPage: React.FC = () => {
                   document.getElementById('agentgroup-search-btn')?.focus();
                 }
               }}
-              className="min-w-40 px-2 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-800 uppercase focus:outline-none focus:bg-[#fde68a]"
+              className="w-full md:w-auto md:min-w-40 px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-bold text-slate-800 uppercase focus:outline-none focus:bg-[#fde68a]"
             >
               {agentNames.map(n => <option key={n} value={n}>{n}</option>)}
             </select>
-            <button id="agentgroup-search-btn" type="submit" disabled={loading} className="px-10 py-1.5 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+            <button id="agentgroup-search-btn" type="submit" disabled={loading} className="px-10 py-2.5 md:py-1.5 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
               Search
               {/* Spinner while the report loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-x-auto flex-1">
+        {/* Phone: totals bar, then a card per agent (Agent Group, Agent, Credit, Debit) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Pick the date and agent, then tap Search.</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No records found for this filter.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 grid grid-cols-3 gap-2 text-center">
+              <div><div className="text-[9.5px] text-white/70">Final</div><div className="font-mono font-extrabold text-[13px]">{fmtSigned(totalDebit - totalCredit)}</div></div>
+              <div><div className="text-[9.5px] text-white/70">Credit</div><div className="font-mono font-bold text-[12.5px] text-emerald-300">{fmt(totalCredit)}</div></div>
+              <div><div className="text-[9.5px] text-white/70">Debit</div><div className="font-mono font-bold text-[12.5px] text-rose-300">{fmt(totalDebit)}</div></div>
+            </div>
+            {rows.map((r, idx) => (
+              <div key={r.agentId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.agentName}</div>
+                    <div className="text-[10.5px] text-slate-500 font-semibold uppercase">Group: {r.agentGroup}</div>
+                  </div>
+                  {(r.credit || r.debit) ? (
+                    <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10.5px] font-bold ${r.credit ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>{r.credit ? 'Cr' : 'Dr'}</span>
+                  ) : null}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                    <div className="text-[9.5px] text-slate-500">Credit</div>
+                    <div className="font-mono font-bold text-[13px] text-[#15803d]">{r.credit ? fmt(r.credit) : '-'}</div>
+                  </div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                    <div className="text-[9.5px] text-slate-500">Debit</div>
+                    <div className="font-mono font-bold text-[13px] text-[#b91c1c]">{r.debit ? fmt(r.debit) : '-'}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

@@ -300,27 +300,28 @@ export const HawaPattiVoucherPage: React.FC = () => {
   const selectedPartyLimit = parties.find(p => p.id === partyId)?.betLimit ?? 0;
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <div className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
-          <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">{PAGE_TITLE}</span>
+        {/* Phone (below md): title, From | To, Party, Add (F2) in a grid — same fields and ids */}
+        <div className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
+          <span className="col-span-2 font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-1">{PAGE_TITLE}</span>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">From</span>
+          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 min-w-0 [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">From</span>
             <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="hpv-fromDate" separator="-" onEnterFromYear={() => focusFilter('hpv-toDate-dd')} />
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">To</span>
+          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 min-w-0 [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">To</span>
             <DateDMYInput value={toDate} onChange={setToDate} idPrefix="hpv-toDate" separator="-" onEnterFromYear={() => filterPartyRef.current?.focus()} />
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">Party</span>
+          <div className="col-span-2 flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 min-w-0">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Party</span>
             {/* Typing lists the parties whose name starts with it (live: DK -> DK ROHIT PAYMENT,
                 DK ROHIT 20% …); arrows move, Enter / click picks. The list below filters on
                 whatever is typed, as before. */}
-            <div className="w-40 sm:w-56">
+            <div className="w-full md:w-56 [&_input]:py-2 md:[&_input]:py-1 [&_input]:rounded-lg md:[&_input]:rounded">
               <PartyPicker
                 parties={parties}
                 value={search}
@@ -336,13 +337,59 @@ export const HawaPattiVoucherPage: React.FC = () => {
           <button
             type="button"
             onClick={openAddModal}
-            className="ml-auto px-5 py-1.5 bg-[#1662c6] hover:bg-[#1354ab] active:bg-[#0f4691] text-white font-bold text-xs rounded shadow-xs transition-colors"
+            className="col-span-2 md:col-auto md:ml-auto px-5 py-2.5 md:py-1.5 bg-[#1662c6] hover:bg-[#1354ab] active:bg-[#0f4691] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors"
           >
             Add (F2)
           </button>
         </div>
 
-        <div className="overflow-x-auto flex-1">
+        {/* Phone: a card per hawa patti voucher (Date, Party, Amount, C/D, Opposite Party, Updated, Edit / Delete) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading vouchers...</div>
+          ) : filteredList.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No {PAGE_TITLE.toLowerCase()} records found.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2 flex items-center justify-between">
+              <span className="text-[11.5px] font-semibold">Vouchers: <span className="font-mono font-bold">{filteredList.length}</span></span>
+              <span className="text-[11.5px] font-semibold">Total: <span className="font-mono font-extrabold text-[14px]">{filteredList.reduce((s, v) => s + v.totalAmount, 0).toLocaleString('en-IN')}</span></span>
+            </div>
+            {filteredList.map((v, idx) => (
+              <div key={v.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{v.partyName}</div>
+                    <div className="font-mono text-[10.5px] text-slate-500">{formatDateOnly(v.createdAt)}</div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className={`inline-block px-2 py-0.5 rounded-full text-[10.5px] font-bold ${v.entrySide === 'CR' ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>{v.entrySide}</span>
+                    <div className="font-mono font-extrabold text-[15px] text-slate-900 mt-0.5">{v.totalAmount.toLocaleString('en-IN')}</div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Opposite Party</div>
+                    <div className="font-bold text-slate-900 uppercase text-[11px] break-words">{v.oppositePartyName || '-'}</div>
+                  </div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Updated</div>
+                    <div className="font-bold text-slate-900 uppercase text-[11px] truncate">{v.updatedBy}</div>
+                    <div className="font-mono text-slate-500 text-[10px]">{formatTimestamp(v.updatedAt)}</div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80">
+                  <button type="button" onClick={() => openEditModal(v)}
+                    className="py-1.5 rounded-lg bg-[#1e4fa3] active:bg-[#173f84] text-white text-[11.5px] font-bold">Edit</button>
+                  <button type="button" onClick={() => handleDelete(v.id)}
+                    className="py-1.5 rounded-lg bg-[#fee2e2] active:bg-[#fecaca] text-[#b91c1c] text-[11.5px] font-bold">Delete</button>
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

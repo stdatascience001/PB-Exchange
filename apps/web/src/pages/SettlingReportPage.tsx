@@ -278,20 +278,21 @@ export const SettlingReportPage: React.FC<SettlingReportPageProps> = ({ onNaviga
   const td = 'py-2 px-3 text-right font-semibold text-slate-700 border-r border-slate-200';
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 p-2.5 flex flex-wrap items-start gap-4">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
+      {/* Phone (below md): title, From | To and Party two by two, the four badges in a grid */}
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 p-3 md:p-2.5 flex flex-wrap items-start gap-3 md:gap-4">
         <button type="button" onClick={() => onNavigate && onNavigate('dashboard')} className="p-1 mt-1 text-slate-800 hover:bg-slate-100 rounded">
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <span className="font-bold text-sm text-slate-900 tracking-tight mt-1.5 mr-auto">Settling Report</span>
+        <span className="font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight mt-0.5 md:mt-1.5 mr-auto">Settling Report</span>
 
-        <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-2.5 gap-y-1.5">
+        <div className="max-md:w-full grid grid-cols-[auto_1fr] md:grid-cols-[auto_1fr_auto_1fr] items-center gap-x-2.5 gap-y-2 md:gap-y-1.5 max-md:[&>div]:py-1.5 max-md:[&_input]:py-1 max-md:[&>div]:rounded-lg">
           <span className="text-slate-700 font-bold text-[13px] text-right">From</span>
           <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="settling-fromDate" separator="-" onEnterFromYear={() => focusDatePart('settling-toDate-dd')} />
           <span className="text-slate-700 font-bold text-[13px]">To</span>
           <DateDMYInput value={toDate} onChange={setToDate} idPrefix="settling-toDate" separator="-" onEnterFromYear={() => reportPartyRef.current?.focus()} />
           <span className="text-slate-700 font-bold text-[13px] text-right">Party</span>
-          <div className="col-span-3">
+          <div className="md:col-span-3">
             <PartyPicker
               parties={ledgers}
               value={partySearch}
@@ -325,7 +326,7 @@ export const SettlingReportPage: React.FC<SettlingReportPageProps> = ({ onNaviga
           </div>
         </div>
 
-        <div className="ml-auto flex flex-col items-end gap-1.5">
+        <div className="max-md:w-full md:ml-auto flex flex-col items-stretch md:items-end gap-1.5 max-md:[&>div]:grid max-md:[&>div]:grid-cols-2 max-md:[&_span]:text-center max-md:[&_span]:px-2 max-md:[&_span]:text-[11.5px] max-md:[&_span]:truncate">
           <div className="flex gap-2">
             <span className={`${badge} bg-[#f0936f]`}>Agent: {data?.agentName ?? '-'}</span>
             <span className={`${badge} bg-[#f0936f]`}>Rate: {data?.rate ?? '0/0 | 0/0'}</span>
@@ -337,8 +338,49 @@ export const SettlingReportPage: React.FC<SettlingReportPageProps> = ({ onNaviga
         </div>
       </div>
 
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col">
-        <div className="overflow-auto flex-1">
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col">
+        {/* Phone: a card per day — date → that day's shifts, sale figures, P&L, Payment, Balance, ? check */}
+        <div className="md:hidden bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !data ? (
+            <div className="py-10 text-center text-slate-400 font-medium">Pick the dates and a party to see the report.</div>
+          ) : data.rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No records found for this date range.</div>
+          ) : data.rows.map((r, idx) => (
+            <div key={`m-${r.date}`} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+              <div className="flex items-center gap-2">
+                <span className="h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                <button type="button" onClick={() => openDay(r.date)} className="flex-1 text-left font-extrabold text-[13.5px] text-[#1662c6] underline font-mono">
+                  {r.date.split('-').reverse().join('-')}
+                </button>
+                <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold ${r.pnl >= 0 ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>P&amp;L {fmt(r.pnl)}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                {([['OP-Bal', fmt(r.opBal)], ['Total Sale', fmt(r.totalSale)], ['Dara Sale', fmt(r.dSale)], ['Akhar Sale', fmt(r.aSale)],
+                   ['Comm', fmt(r.comm)], ['D/A-Open', `${fmt(r.dOpen)}/${fmt(r.aOpen)}`], ['Hissa', fmt(r.hissa)], ['TPC', fmt(r.tpc)],
+                   ['HP-Amt', fmt(r.hpAmt)], ['RBT', fmt(r.rbt)]] as const).map(([k, val]) => (
+                  <div key={k} className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">{k}</div>
+                    <div className="font-mono text-[11.5px] font-semibold text-slate-800">{val}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 mt-2.5 pt-2.5 border-t border-slate-200/80 text-[11px]">
+                <span className="text-slate-500">Payment</span><span className="font-mono font-bold text-slate-900">{fmt(r.payment)}</span>
+                <span className="text-slate-500 ml-2">Balance</span><span className="font-mono font-bold text-slate-900">{fmt(r.balance)}</span>
+                <button
+                  type="button"
+                  onClick={() => notify('success', `OP-Bal ${fmt(r.opBal)} + P&L ${fmt(r.pnl)} + Payment ${fmt(r.payment)} = Balance ${fmt(r.balance)} (${crDr(r.balance)})`, `settling-check-${r.date}`)}
+                  className="ml-auto w-8 h-7 bg-[#1e3a8a] text-white text-[11px] font-bold rounded-lg"
+                  title="How this balance adds up"
+                >?</button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[12px] whitespace-nowrap sticky top-0 z-10">
@@ -403,12 +445,12 @@ export const SettlingReportPage: React.FC<SettlingReportPageProps> = ({ onNaviga
         </div>
 
         {/* Payment form */}
-        <form ref={payFormRef} onSubmit={handleSaveSettlement} className="border-t-2 border-[#152847] p-2.5 flex flex-wrap items-end gap-5 bg-white">
-          <div>
+        <form ref={payFormRef} onSubmit={handleSaveSettlement} className="border-t-2 border-[#152847] p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-end gap-2.5 md:gap-5 bg-white max-md:[&_input]:py-2 max-md:[&_input]:rounded-lg max-md:[&_select]:py-2 max-md:[&_select]:rounded-lg">
+          <div className="col-span-2 md:col-auto max-md:[&>div]:py-1.5 max-md:[&>div]:justify-center max-md:[&>div]:rounded-lg">
             <label className="block text-slate-600 mb-1 text-[10px]">Date</label>
             <DateDMYInput value={saveDate} onChange={setSaveDate} idPrefix="settling-saveDate" separator="-" />
           </div>
-          <div className="w-64">
+          <div className="col-span-2 md:col-auto md:w-64">
             <label className="block text-slate-600 mb-1 text-[10px]">
               Party &amp; Balance: <span className="text-rose-600">{payBalance !== null ? crDr(payBalance) : 0}</span>
             </label>
@@ -431,23 +473,23 @@ export const SettlingReportPage: React.FC<SettlingReportPageProps> = ({ onNaviga
           </div>
           <div>
             <label className="block text-slate-600 mb-1 text-[10px]">Type</label>
-            <select value={saveType} onChange={(e) => setSaveType(e.target.value as 'Credit' | 'Debit')} className="w-28 px-2 py-1.5 bg-white border border-slate-300 rounded-xs text-xs font-bold focus:outline-none focus:bg-[#fde68a]">
+            <select value={saveType} onChange={(e) => setSaveType(e.target.value as 'Credit' | 'Debit')} className="w-full md:w-28 px-2 py-1.5 bg-white border border-slate-300 rounded-xs text-xs font-bold focus:outline-none focus:bg-[#fde68a]">
               <option value="Credit">Credit</option>
               <option value="Debit">Debit</option>
             </select>
           </div>
           <div>
             <label className="block text-slate-600 mb-1 text-[10px]">Amount</label>
-            <input type="number" min="0" step="any" value={saveAmount} onChange={(e) => setSaveAmount(e.target.value)} className="w-32 px-2 py-1.5 bg-white border border-slate-300 rounded-xs text-xs font-bold focus:outline-none focus:bg-[#fde68a]" />
+            <input type="number" min="0" step="any" value={saveAmount} onChange={(e) => setSaveAmount(e.target.value)} className="w-full md:w-32 px-2 py-1.5 bg-white border border-slate-300 rounded-xs text-xs font-bold focus:outline-none focus:bg-[#fde68a]" />
           </div>
-          <div className="w-56">
+          <div className="col-span-2 md:col-auto md:w-56">
             <label className="block text-slate-600 mb-1 text-[10px]">Remark</label>
             <input type="text" value={saveRemark} onChange={(e) => setSaveRemark(e.target.value)} className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-xs text-xs focus:outline-none focus:bg-[#fde68a]" />
           </div>
           <button
             type="submit"
             disabled={saving}
-            className="px-9 py-2 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-xs rounded-xs shadow-xs disabled:opacity-50"
+            className="col-span-2 md:col-auto px-9 py-2.5 md:py-2 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded-xs shadow-xs disabled:opacity-50"
           >
             {saving ? 'Saving...' : <>Save <span className="text-[10px] font-semibold">(F2)</span></>}
           </button>

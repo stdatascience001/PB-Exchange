@@ -315,14 +315,18 @@ export const AdminCashPage: React.FC<AdminCashPageProps> = ({ onNavigate }) => {
   const moneyTone = (n: number) => (n < 0 ? 'text-emerald-600' : n > 0 ? 'text-rose-600' : 'text-slate-900');
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 p-2.5 flex flex-wrap items-start gap-4">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
+      {/* Phone (below md): the filter card stacks — Back + title, From | To, Party, Agent / Rate / Bal / Lmt,
+          Opening / Current / Closing, Excel — same fields and ids */}
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 p-3 md:p-2.5 flex flex-wrap items-start gap-3 md:gap-4 max-md:flex-col max-md:items-stretch">
+        <div className="flex items-center gap-1 md:contents">
         <button type="button" onClick={() => onNavigate && onNavigate('dashboard')} className="p-1 mt-1 text-slate-800 hover:bg-slate-100 rounded">
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <span className="font-bold text-sm text-slate-900 tracking-tight mt-1.5 mr-auto">Admin Cash</span>
+        <span className="font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mt-1.5 mr-auto">Admin Cash</span>
+        </div>
 
-        <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-2.5 gap-y-1.5">
+        <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-2.5 gap-y-1.5 max-md:gap-y-2.5 max-md:[&>div]:py-1.5 max-md:[&>div]:rounded-lg max-md:[&_input]:py-1.5">
           <span className="text-slate-700 font-bold text-[13px] text-right">From</span>
           <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="admincash-fromDate" separator="-" onEnterFromYear={() => focusDatePart('admincash-toDate-dd')} />
           <span className="text-slate-700 font-bold text-[13px]">To</span>
@@ -351,14 +355,14 @@ export const AdminCashPage: React.FC<AdminCashPageProps> = ({ onNavigate }) => {
         </div>
 
         {/* [ AGENT ] [ RATE ] / [ BAL | LMT ] */}
-        <div className="ml-6 text-[13px] text-slate-800 text-center leading-6">
+        <div className="ml-6 max-md:ml-0 text-[13px] max-md:text-[11.5px] text-slate-800 text-center leading-6 max-md:rounded-lg max-md:bg-[#f1f4fa] max-md:py-1.5">
           <div>[ AGENT: &nbsp;{data?.agentName ?? '-'} ] [ RATE: &nbsp;{data?.rate ?? '0/0 | 0/0'} ]</div>
           <div>[ BAL: &nbsp;{data ? crDr(data.balance) : 0} | LMT: &nbsp;{data ? crDr(data.lmt ?? data.balance) : 0} ]</div>
         </div>
 
         {/* OPENING / CURRENT / CLOSING */}
-        <div className="ml-auto flex items-center gap-5">
-          <div className="grid grid-cols-[auto_auto] gap-x-2.5 text-[13px] leading-5">
+        <div className="ml-auto max-md:ml-0 flex items-center gap-5 max-md:gap-3 max-md:justify-between">
+          <div className="grid grid-cols-[auto_auto] gap-x-2.5 text-[13px] max-md:text-[12px] leading-5">
             <span className="text-right text-slate-800">OPENING:</span>
             <span className={`font-semibold ${data ? moneyTone(data.opening) : 'text-slate-900'}`}>{data ? crDr2(data.opening) : '0.00'}</span>
             <span className="text-right text-slate-800">CURRENT:</span>
@@ -366,14 +370,80 @@ export const AdminCashPage: React.FC<AdminCashPageProps> = ({ onNavigate }) => {
             <span className="text-right text-slate-800">CLOSING:</span>
             <span className={`font-semibold ${data ? moneyTone(data.closing) : 'text-slate-900'}`}>{data ? crDr2(data.closing) : '0.00'}</span>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-11 py-2 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded-xs shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="px-11 max-md:px-6 py-2 max-md:py-2.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs max-md:text-[12.5px] rounded-xs max-md:rounded-xl shadow-xs transition-colors">
             Excel
           </button>
         </div>
       </div>
 
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col">
-        <div className="overflow-auto flex-1">
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col">
+        {/* Phone: totals bar, the Opening line, then a card per entry (Credit / Debit / Balance, Remark,
+            Updated; Edit / Delete on vouchers; tap a SERVER party for its jantri) */}
+        <div className="md:hidden bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !data ? (
+            <div className="py-10 text-center text-slate-400 font-medium">Pick a party to see its cash entries.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 grid grid-cols-3 gap-2 text-[11px]">
+              <div><div className="text-white/60 text-[9.5px]">Credit</div><div className="font-mono font-bold">{round(data.totalCredit)}</div></div>
+              <div><div className="text-white/60 text-[9.5px]">Debit</div><div className="font-mono font-bold">{round(data.totalDebit)}</div></div>
+              <div className="text-right"><div className="text-white/60 text-[9.5px]">Closing</div><div className="font-mono font-extrabold text-[13px]">{crDr(data.closing)}</div></div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 flex items-center justify-between text-[11.5px]">
+              <span className="font-bold text-slate-700">OPENING <span className="font-mono font-normal text-slate-500 text-[10.5px]">{dmy(fromDate)}</span></span>
+              <span className="font-mono font-bold text-slate-900">{crDr(data.opening)}</span>
+            </div>
+            {data.rows.map((r, i) => (
+              <div key={`${r.date}-${i}`} className={`rounded-xl border shadow-sm p-3 ${editingVoucherId === r.voucherId ? 'bg-amber-50 border-amber-300' : 'bg-white border-slate-200'}`}>
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{i + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div
+                      onClick={() => { if (r.updatedBy === 'SERVER' && r.shiftId) setJantriRow(r); }}
+                      className={`font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight ${r.updatedBy === 'SERVER' && r.shiftId ? 'text-[#1e4fa3] underline decoration-dotted cursor-pointer' : ''}`}
+                    >
+                      {r.partyName}
+                    </div>
+                    <div className="font-mono text-[10.5px] text-slate-500">{dmy(r.date)}</div>
+                  </div>
+                  {r.credit ? (
+                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#dcfce7] text-[#15803d] text-[11px] font-mono font-bold">Cr {round(r.credit)}</span>
+                  ) : r.debit ? (
+                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#fee2e2] text-[#b91c1c] text-[11px] font-mono font-bold">Dr {round(r.debit)}</span>
+                  ) : null}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Balance</div>
+                    <div className="font-mono font-bold text-[12px] text-slate-900">{crDr(r.balance)}</div>
+                  </div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Updated</div>
+                    <div className="font-bold text-slate-900 uppercase text-[11px] truncate">{r.updatedBy}</div>
+                    <div className="font-mono text-slate-500 text-[10px]">{stamp(r.updatedAt)}</div>
+                  </div>
+                  {r.remark && (
+                    <div className="col-span-2 rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">Remark</div>
+                      <div className="text-slate-700 text-[11px] break-words">{r.remark}</div>
+                    </div>
+                  )}
+                </div>
+                {r.deletable && (
+                  <div className="grid grid-cols-2 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80">
+                    <button type="button" onClick={() => handleEdit(r)}
+                      className={`py-1.5 rounded-lg text-white text-[11.5px] font-bold ${editingVoucherId === r.voucherId ? 'bg-amber-600' : 'bg-[#1e4fa3] active:bg-[#173f84]'}`}>Edit</button>
+                    <button type="button" onClick={() => handleDelete(r)}
+                      className="py-1.5 rounded-lg bg-[#fee2e2] active:bg-[#fecaca] text-[#b91c1c] text-[11.5px] font-bold">Delete</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[12px] whitespace-nowrap sticky top-0 z-10">
@@ -464,12 +534,12 @@ export const AdminCashPage: React.FC<AdminCashPageProps> = ({ onNavigate }) => {
         </div>
 
         {/* Entry form */}
-        <form ref={payFormRef} onSubmit={handleSave} className="border-t-2 border-[#152847] p-2.5 flex flex-wrap items-end gap-5 bg-white">
+        <form ref={payFormRef} onSubmit={handleSave} className="border-t-2 border-[#152847] p-2.5 max-md:p-3 flex flex-wrap items-end gap-5 bg-white max-md:grid max-md:grid-cols-2 max-md:gap-2.5 max-md:[&_input]:py-2 max-md:[&_input]:rounded-lg max-md:[&_select]:py-2 max-md:[&_select]:rounded-lg">
           <div>
             <label className="block text-slate-600 mb-1 text-[10px]">Date</label>
             <DateDMYInput value={saveDate} onChange={setSaveDate} idPrefix="admincash-saveDate" separator="-" />
           </div>
-          <div className="w-64">
+          <div className="w-64 max-md:w-auto max-md:col-span-2 max-md:row-start-1">
             <label className="block text-slate-600 mb-1 text-[10px]">
               Party &amp; <span className="text-rose-600">Balance: {payBalance !== null ? crDr(payBalance) : 0}</span>
             </label>
@@ -492,24 +562,24 @@ export const AdminCashPage: React.FC<AdminCashPageProps> = ({ onNavigate }) => {
           </div>
           <div>
             <label className="block text-slate-600 mb-1 text-[10px]">Type</label>
-            <select value={saveType} onChange={(e) => setSaveType(e.target.value as 'Credit' | 'Debit')} className="w-28 px-2 py-1.5 bg-white border border-slate-300 rounded-xs text-xs font-bold focus:outline-none focus:bg-[#fde68a]">
+            <select value={saveType} onChange={(e) => setSaveType(e.target.value as 'Credit' | 'Debit')} className="w-28 max-md:w-full px-2 py-1.5 bg-white border border-slate-300 rounded-xs text-xs font-bold focus:outline-none focus:bg-[#fde68a]">
               <option value="Credit">Credit</option>
               <option value="Debit">Debit</option>
             </select>
           </div>
           <div>
             <label className="block text-slate-600 mb-1 text-[10px]">Amount</label>
-            <input id="admincash-amount" type="number" min="0" step="any" value={saveAmount} onChange={(e) => setSaveAmount(e.target.value)} className="w-32 px-2 py-1.5 bg-white border border-slate-300 rounded-xs text-xs font-bold focus:outline-none focus:bg-[#fde68a]" />
+            <input id="admincash-amount" type="number" min="0" step="any" value={saveAmount} onChange={(e) => setSaveAmount(e.target.value)} className="w-32 max-md:w-full px-2 py-1.5 bg-white border border-slate-300 rounded-xs text-xs font-bold focus:outline-none focus:bg-[#fde68a]" />
           </div>
-          <div className="w-56">
+          <div className="w-56 max-md:w-auto">
             <label className="block text-slate-600 mb-1 text-[10px]">Remark</label>
             <input type="text" value={saveRemark} onChange={(e) => setSaveRemark(e.target.value)} className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-xs text-xs focus:outline-none focus:bg-[#fde68a]" />
           </div>
-          <button type="submit" disabled={saving} className="px-9 py-2 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-xs rounded-xs shadow-xs disabled:opacity-50">
+          <button type="submit" disabled={saving} className={`px-9 py-2 max-md:py-2.5 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-xs max-md:text-[12.5px] rounded-xs max-md:rounded-xl shadow-xs disabled:opacity-50 ${editingVoucherId ? '' : 'max-md:col-span-2'}`}>
             {saving ? 'Saving...' : <>{editingVoucherId ? 'Update' : 'Save'} <span className="text-[10px] font-semibold">(F2)</span></>}
           </button>
           {editingVoucherId && (
-            <button type="button" onClick={cancelEdit} className="px-5 py-2 bg-slate-500 hover:bg-slate-600 text-white font-bold text-xs rounded-xs shadow-xs">
+            <button type="button" onClick={cancelEdit} className="px-5 py-2 max-md:py-2.5 bg-slate-500 hover:bg-slate-600 text-white font-bold text-xs max-md:text-[12.5px] rounded-xs max-md:rounded-xl shadow-xs">
               Cancel
             </button>
           )}

@@ -139,18 +139,23 @@ export const HawaPattiRptPage: React.FC = () => {
   const td = 'py-2 px-3 font-semibold text-slate-700 border-r border-slate-200';
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">{PAGE_TITLE}</span>
-            <span className="text-slate-600 font-semibold text-[11px] ml-4">Month</span>
+        {/* Phone (below md): title + count, Month | Year, Search, Excel in a grid — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="col-span-2 grid grid-cols-2 gap-x-2.5 gap-y-1 md:flex md:flex-wrap md:items-center md:gap-2.5">
+            <span className="col-span-2 mb-1.5 md:mb-0 flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2">
+              {PAGE_TITLE}
+              {hasSearched && !loading && <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500 tracking-normal">{list.length} record{list.length === 1 ? '' : 's'}</span>}
+            </span>
+            <span className="text-slate-600 font-semibold text-[11px] md:ml-4">Month</span>
+            <span className="md:hidden text-slate-600 font-semibold text-[11px]">Year</span>
             <select
               id="hawapatti-month"
               value={month}
               onChange={(e) => setMonth(parseInt(e.target.value, 10))}
               onKeyDown={enterTo('hawapatti-year')}
-              className="w-32 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 cursor-pointer focus:outline-none focus:bg-[#fde68a]"
+              className="w-full md:w-32 px-2.5 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-bold text-slate-900 cursor-pointer focus:outline-none focus:bg-[#fde68a]"
             >
               {MONTH_OPTIONS.map(m => <option key={m} value={m}>{MONTH_NAMES[m - 1]}</option>)}
             </select>
@@ -159,22 +164,64 @@ export const HawaPattiRptPage: React.FC = () => {
               value={year}
               onChange={(e) => setYear(parseInt(e.target.value, 10))}
               onKeyDown={enterTo('hawapatti-search-btn')}
-              className="w-32 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 cursor-pointer focus:outline-none focus:bg-[#fde68a]"
+              className="w-full md:w-32 px-2.5 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-bold text-slate-900 cursor-pointer focus:outline-none focus:bg-[#fde68a]"
             >
               {YEAR_OPTIONS.map(y => <option key={y} value={y}>{y}</option>)}
             </select>
-            <button id="hawapatti-search-btn" type="submit" disabled={loading} className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+            <button id="hawapatti-search-btn" type="submit" disabled={loading} className="col-span-2 mt-1.5 md:mt-0 px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
               Search
               {/* Spinner while the report loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 rounded-xl md:rounded text-[12.5px] md:text-xs bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-auto flex-1 max-h-[calc(100vh-190px)]">
+        {/* Phone: totals bar, then a card per row (Party, HP-Party, Base-Amt, HP-%, HP-Amt, Added) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-10 text-center text-slate-400 font-medium">Pick a month and year, then Search.</div>
+          ) : list.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No records found for this filter.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span className="text-[11.5px] font-semibold">Rows: <span className="font-mono font-bold">{list.length}</span></span>
+              <span className="text-[11.5px] font-semibold">Base: <span className="font-mono font-bold">{fmt(data?.totalBase || 0)}</span></span>
+              <span className="text-[11.5px] font-semibold">HP-Amt: <span className="font-mono font-extrabold text-[14px]">{fmt(data?.totalHpAmt || 0)}</span></span>
+            </div>
+            {list.map((r, idx) => (
+              <div key={r.voucherId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight break-words">{r.partyName}</div>
+                    <div className="text-[11px] text-slate-500 uppercase break-words">HP: <span className="font-bold text-slate-700">{r.hpPartyName}</span></div>
+                  </div>
+                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#dbe6fb] text-[#1e3a8a] text-[10.5px] font-bold">{fmtPct(r.hpPct)}%</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                    <div className="text-[9.5px] text-slate-500">Base-Amt</div>
+                    <div className="font-mono font-bold text-[13px] text-slate-900">{fmt(r.baseAmt)}</div>
+                  </div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                    <div className="text-[9.5px] text-slate-500">HP-Amt</div>
+                    <div className="font-mono font-extrabold text-[13px] text-[#1e3a8a]">{fmt(r.hpAmt)}</div>
+                  </div>
+                </div>
+                <div className="mt-2 font-mono text-[10.5px] text-slate-600">
+                  Added: <span className="font-bold uppercase">{r.addedBy}</span> · {addedDate(r.addedAt)}
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1 max-h-[calc(100vh-190px)]">
           <table className="w-auto min-w-[1080px] text-left text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

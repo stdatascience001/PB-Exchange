@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ShiftDto, UserSession } from '@pb/types';
 import { apiRequest } from '../api/client.js';
 import { toast } from 'react-toastify';
-import { X, Edit2, ChevronDown, Trash2 } from 'lucide-react';
+import { X, Edit2, ChevronDown, Trash2, Search, PlusCircle } from 'lucide-react';
 
 // Edit Shift popup tab each saveShiftSection() key belongs to (by its prefix), for the
 // "Shift (<Tab>) has been updated successfully!" toast.
@@ -518,14 +518,43 @@ export const ShiftManagePage: React.FC<ShiftManagePageProps> = ({ shifts, onRefr
   );
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-4 sm:p-5 flex flex-col justify-between text-slate-800 select-none">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-5 flex flex-col justify-between text-slate-800 select-none">
       {/* Container Box matching Image 3 */}
       <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+        {/* Phone (below md): title + shift count, a rounded search box and a full-width Add button
+            (same search and the same Add as the bar below, which is shown from md up) */}
+        <div className="md:hidden p-3 flex flex-col gap-2.5 border-b border-slate-200 bg-gradient-to-b from-white to-[#f7f9fc]">
+          <div className="flex items-center justify-between">
+            <span className="font-extrabold text-[17px] text-[#152847] tracking-tight">Shift</span>
+            <span className="font-mono text-[11px] text-slate-500">
+              {filteredShifts.length} shift{filteredShifts.length === 1 ? '' : 's'}
+            </span>
+          </div>
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search shift name or date..."
+              className="w-full pl-9 pr-3 py-2.5 bg-[#f1f4fa] border border-slate-200 rounded-xl text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="w-full py-3 rounded-xl bg-gradient-to-b from-[#1f6fd6] to-[#1352ad] active:from-[#1354ab] active:to-[#0f4691] text-white font-bold text-[13px] shadow-md shadow-blue-900/20 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Add (F2)</span>
+          </button>
+        </div>
+
         {/* Subheader Filter Bar */}
-        <div className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200">
-          <div className="flex items-center gap-4">
+        <div className="hidden md:flex p-3 sm:p-4 flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             <span className="font-bold text-sm text-slate-800">Shift</span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-1 min-w-0">
               <span className="text-xs text-slate-600 font-medium">Search</span>
               <input
                 type="text"
@@ -534,14 +563,14 @@ export const ShiftManagePage: React.FC<ShiftManagePageProps> = ({ shifts, onRefr
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder=""
-                className="w-48 sm:w-64 px-3 py-1.5 bg-[#fef08a] border border-amber-300 rounded text-xs font-semibold text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                className="w-full min-w-0 sm:w-64 px-3 py-2 sm:py-1.5 bg-[#fef08a] border border-amber-300 rounded text-xs font-semibold text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
               />
             </div>
           </div>
 
           <button
             onClick={handleOpenAdd}
-            className="px-5 py-2 bg-[#1662c6] hover:bg-[#1354ab] active:bg-[#0f4691] text-white font-bold text-xs rounded shadow transition-colors flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+            className="px-5 py-2.5 sm:py-2 bg-[#1662c6] hover:bg-[#1354ab] active:bg-[#0f4691] text-white font-bold text-xs rounded shadow transition-colors flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
           >
             <span>Add (F2)</span>
           </button>
@@ -550,7 +579,64 @@ export const ShiftManagePage: React.FC<ShiftManagePageProps> = ({ shifts, onRefr
         {/* Shift Data Table matching Image 3 */}
         {/* Scrolls inside its own box (as live): header and footer rows stay pinned while the
             shift rows scroll with a visible scrollbar */}
-        <div className="overflow-auto max-h-[calc(100vh-240px)] min-h-[240px] pbmax-table-scrollbar">
+        {/* Phone (below md): one card per shift instead of the wide table — same data and the same
+            actions (name / Action → Edit Shift, the ACTIVE / DEACTIVE badge switches it) */}
+        <div className="md:hidden overflow-y-auto max-h-[calc(100dvh-210px)] min-h-[240px] bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {filteredShifts.length === 0 ? (
+            <div className="py-8 text-center text-slate-400 text-xs">No shifts found matching your search.</div>
+          ) : filteredShifts.map((s, idx) => {
+            const isActive = s.isActive !== false;
+            const parts = s.openDate.split('-');
+            const displayDate = parts.length === 3 && parts[0].length === 4 ? `${parts[2]}-${parts[1]}-${parts[0]}` : s.openDate;
+            return (
+              <div key={s.id} className="bg-white border border-slate-200 rounded-lg shadow-sm p-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="h-6 min-w-6 px-1 rounded-full bg-[#152847] text-white text-[10px] font-bold flex items-center justify-center">{idx + 1}</span>
+                  <span onClick={() => handleOpenEdit(s)} title="Edit shift"
+                    className="flex-1 min-w-0 truncate font-bold text-[13px] text-slate-800 uppercase tracking-wide cursor-pointer active:text-blue-700">
+                    {s.name}
+                  </span>
+                  <span onClick={() => handleToggleActive(s.id)}
+                    className={`cursor-pointer px-3 py-1 rounded-full text-[10px] font-bold uppercase active:scale-95 shadow-sm ${isActive ? 'bg-[#00897b] text-white' : 'bg-[#d32f2f] text-white'}`}>
+                    {isActive ? 'ACTIVE' : 'DEACTIVE'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 mt-2.5">
+                  <div className="bg-slate-50 rounded px-2 py-1.5">
+                    <div className="text-[10px] text-slate-500">Open Date</div>
+                    <div className="font-mono font-semibold text-slate-800">{displayDate}</div>
+                  </div>
+                  <div className="bg-slate-50 rounded px-2 py-1.5">
+                    <div className="text-[10px] text-slate-500">Next Day</div>
+                    <div className="font-semibold text-slate-800">{s.isNextDay ? 'Yes' : 'No'}</div>
+                  </div>
+                  <div className="bg-slate-50 rounded px-2 py-1.5">
+                    <div className="text-[10px] text-slate-500">Shift For</div>
+                    <div className="font-semibold text-slate-800">{s.shiftFor || 'BOTH'}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 mt-2.5">
+                  <div className="flex-1 min-w-0 text-[10.5px] text-slate-500 truncate">
+                    <span className="font-semibold text-slate-600">{s.updatedBy || 'A100'}</span>
+                    {' · '}{s.updatedAt ? new Date(s.updatedAt).toLocaleString('en-GB') : '08-09-2026 20:42 PM'}
+                  </div>
+                  <button type="button" onClick={() => { setActiveActionDropdownId(null); handleOpenEdit(s); }}
+                    className="px-4 py-1.5 bg-[#1662c6] hover:bg-[#1354ab] text-white rounded text-[11px] font-bold shadow-sm cursor-pointer">
+                    Action
+                  </button>
+                  {SHOW_SHIFT_DELETE_BUTTON && canDeleteShift && (
+                    <button type="button" onClick={() => { setActiveActionDropdownId(null); setDeleteTarget(s); }}
+                      title={`Delete ${s.name}`} className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:block overflow-auto max-h-[calc(100vh-240px)] min-h-[240px] pbmax-table-scrollbar">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-xs">
@@ -754,7 +840,7 @@ export const ShiftManagePage: React.FC<ShiftManagePageProps> = ({ shifts, onRefr
 
       {/* Add / Edit Shift Modal matching Image 4 */}
       {showModal && (
-        <div {...backdropProps} className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+        <div {...backdropProps} className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 z-50 overflow-y-auto">
           <div className="bg-white rounded-lg shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-300">
             {/* Modal Header matching Image 4 */}
             <div className="bg-[#1b2b48] text-white px-5 py-3 flex items-center justify-between">

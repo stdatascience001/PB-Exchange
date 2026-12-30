@@ -109,32 +109,86 @@ export const ProductivityShiftPage: React.FC<ProductivityShiftPageProps> = ({ on
   const totalTCount = rows.reduce((s, r) => s + r.tCount, 0);
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5">
+        {/* Phone (below md): Back + title + count, From | To, Search, Excel in a grid — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="col-span-2 grid grid-cols-2 gap-2.5 md:flex md:flex-wrap md:items-center">
+            <div className="col-span-2 flex items-center gap-2 md:contents">
             {onNavigate && (
               <button type="button" onClick={() => onNavigate('dashboard')} className="p-1 text-slate-800 hover:bg-slate-100 rounded">
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">Productivity Shift</span>
-            <span className="text-slate-600 font-medium">From</span>
+            <span className="font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2">Productivity Shift</span>
+            {hasSearched && <span className="md:hidden ml-auto font-mono font-semibold text-[11px] text-slate-500">{rows.length} staff</span>}
+            </div>
+            <div className="flex flex-col gap-1 min-w-0 md:contents [&>div]:justify-center md:[&>div]:justify-start [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">From</span>
             <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="prodshift-fromDate" separator="-" onEnterFromYear={() => focusById('prodshift-toDate-dd')} />
-            <span className="text-slate-600 font-medium">To</span>
+            </div>
+            <div className="flex flex-col gap-1 min-w-0 md:contents [&>div]:justify-center md:[&>div]:justify-start [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">To</span>
             <DateDMYInput value={toDate} onChange={setToDate} idPrefix="prodshift-toDate" separator="-" onEnterFromYear={() => focusById('prodshift-search-btn')} />
-            <button id="prodshift-search-btn" type="submit" disabled={loading} className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+            </div>
+            <button id="prodshift-search-btn" type="submit" disabled={loading} className="col-span-2 md:col-auto px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
               Search
               {/* Spinner while the report loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-x-auto flex-1">
+        {/* Phone: totals, then a card per staff (Mobile, Address, Role, User, T-Count, a box per shift) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Pick the dates, then tap Search.</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No records found for this filter.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2 flex items-center justify-between">
+              <span className="text-[11.5px] font-semibold">Total ({rows.length})</span>
+              <span className="text-[11.5px] font-semibold">T-Count: <span className="font-mono font-extrabold text-[14px]">{fmt(totalTCount)}</span></span>
+            </div>
+            {rows.map((r, idx) => (
+              <div key={r.staffId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.name}</div>
+                    <div className="text-[10.5px] text-slate-500 uppercase">{r.role} · <span className="font-semibold text-slate-700">{r.username}</span></div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[9.5px] text-slate-500">T-Count</div>
+                    <div className="font-mono font-extrabold text-[15px] text-slate-900">{fmt(r.tCount)}</div>
+                  </div>
+                </div>
+                {(r.mobile || r.address) && (
+                  <div className="mt-1.5 text-[10.5px] text-slate-600">
+                    {r.mobile && <a href={`tel:${r.mobile}`} className="font-mono text-[#1e4fa3] font-semibold">{r.mobile}</a>}
+                    {r.mobile && r.address && ' · '}
+                    <span className="uppercase">{r.address}</span>
+                  </div>
+                )}
+                <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                  {shiftColumns.map((c, ci) => (
+                    <div key={c} className={`rounded-lg px-2 py-1.5 min-w-0 ${SHIFT_TINTS[ci % SHIFT_TINTS.length] || 'bg-[#f1f4fa]'}`}>
+                      <div className="text-[9px] text-slate-500 uppercase truncate">{c}</div>
+                      <div className="font-mono text-[11.5px] font-semibold text-slate-800">{fmt(r.perShift[c] || 0)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

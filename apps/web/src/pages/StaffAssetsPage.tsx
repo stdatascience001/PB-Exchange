@@ -3,7 +3,7 @@ import { apiRequest } from '../api/client.js';
 import { toast } from 'react-toastify';
 import { LedgerDto } from '@pb/types';
 import { PartyPicker } from '../components/PartyPicker.js';
-import { X, Trash2, Edit2, Plus } from 'lucide-react';
+import { X, Trash2, Edit2, Plus, PlusCircle, Wallet, Package } from 'lucide-react';
 
 interface AssetRecord {
   id: number;
@@ -531,11 +531,49 @@ export const StaffAssetsPage: React.FC = () => {
   });
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-3 sm:p-4 flex flex-col justify-between text-slate-800 select-none font-sans">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-4 flex flex-col justify-between text-slate-800 select-none font-sans">
       {/* Outer Card matching pbmax1.com Image 1 */}
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden">
+        {/* Phone (below md): title + count, the staff-name search (same suggestions) with its Search
+            button, and a full-width Add — the same as the bar below (shown from md up) */}
+        <div className="md:hidden p-2.5 flex flex-col gap-2 border-b border-slate-200 bg-gradient-to-b from-white to-[#f7f9fc] text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-extrabold text-[17px] text-[#152847] tracking-tight">Staff Salary/Assets</span>
+            <span className="font-mono text-[11px] text-slate-500">{filteredStaff.length} staff</span>
+          </div>
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <PartyPicker
+                parties={staffList.map(st => ({ id: st.id, partyName: st.fullName || st.partyName || '' }) as unknown as LedgerDto).filter(p => p.partyName)}
+                value={searchTerm}
+                onChange={setSearchTerm}
+                onPick={(p) => { setSearchTerm(p.partyName); document.getElementById('sa-search-btn-m')?.focus(); }}
+                onInvalid={() => document.getElementById('sa-search-btn-m')?.focus()}
+                className="w-full px-3 py-2.5 bg-[#f1f4fa] border border-slate-200 rounded-xl text-[13px] font-semibold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400"
+              />
+            </div>
+            <button
+              id="sa-search-btn-m"
+              type="submit"
+              disabled={loading || searching}
+              className="px-4 py-2.5 rounded-xl bg-[#152847] active:bg-[#0f1f38] text-white font-bold text-[12px] disabled:opacity-80 inline-flex items-center gap-1.5"
+            >
+              Search
+              {(loading || searching) && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
+            </button>
+          </form>
+          <button
+            type="button"
+            onClick={() => openModal()}
+            className="w-full py-3 rounded-xl bg-gradient-to-b from-[#1f6fd6] to-[#1352ad] active:from-[#1354ab] active:to-[#0f4691] text-white font-bold text-[13px] shadow-md shadow-blue-900/20 flex items-center justify-center gap-2"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Add (F2)</span>
+          </button>
+        </div>
+
         {/* Subheader Filter Bar */}
-        <div className="p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
+        <div className="hidden md:flex p-2.5 sm:p-3 flex-wrap items-center justify-between gap-3 border-b border-slate-200">
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-3 text-xs">
             <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">
               Staff Salary/Assets
@@ -576,8 +614,57 @@ export const StaffAssetsPage: React.FC = () => {
           </button>
         </div>
 
+        {/* Phone: one card per staff member — Salary / Assets badges work as in the table (tap =
+            manage, double-tap = switch YES / NO); Assets / Salary buttons open the Manage popup */}
+        <div className="md:hidden overflow-y-auto max-h-[calc(100dvh-230px)] min-h-[240px] bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading && staffList.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 text-xs">Loading staff salary/assets...</div>
+          ) : filteredStaff.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 text-xs">No staff records found.</div>
+          ) : filteredStaff.map((s, idx) => {
+            const badge = (on: boolean, kind: 'salary' | 'assets') =>
+              `px-2.5 py-1 rounded-md text-[10.5px] font-bold cursor-pointer select-none active:scale-95 ${flagSavingKey === `${s.id}-${kind}` ? 'opacity-60' : ''} ${on ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`;
+            return (
+              <div key={s.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3 text-xs">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-7 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-extrabold text-[13.5px] uppercase tracking-tight leading-tight text-slate-900">{s.fullName || s.partyName}</div>
+                    <div className="mt-0.5 text-[10.5px] text-slate-500 uppercase">
+                      <span className="font-bold text-[#1e4fa3]">{s.role || s.designation}</span> · <span className="font-mono normal-case">{s.username === 'NONE' ? '-' : s.username}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 mt-2.5">
+                  <span onClick={() => handleBadgeClick(s, 'salary')} onDoubleClick={() => handleBadgeDoubleClick(s, 'salary')}
+                    title={`Tap to manage salary: ₹${s.monthlySalary} | Double-tap to switch YES / NO`} className={badge(!!s.hasSalary, 'salary')}>
+                    Salary: {s.hasSalary ? 'YES' : 'NO'}
+                  </span>
+                  <span onClick={() => handleBadgeClick(s, 'assets')} onDoubleClick={() => handleBadgeDoubleClick(s, 'assets')}
+                    title="Tap to view/manage assets | Double-tap to switch YES / NO" className={badge(!!s.hasAssets, 'assets')}>
+                    Assets: {s.hasAssets ? 'YES' : 'NO'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80">
+                  <div className="flex-1 min-w-0 text-[10px] font-mono text-slate-500 truncate">
+                    <span className="font-semibold text-slate-700 uppercase">{s.updatedBy || 'A100'}</span> · {formatUpdatedDate(s.updatedAt || s.createdAt)}
+                  </div>
+                  <button type="button" onClick={() => { setActionMenuOpenId(null); openModal(s, 'assets'); }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#1e4fa3] hover:bg-[#173f84] text-white rounded-lg text-[11px] font-bold shadow-xs">
+                    <Package className="w-3 h-3" /> Assets
+                  </button>
+                  <button type="button" onClick={() => { setActionMenuOpenId(null); openModal(s, 'salary'); }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#dcfce7] hover:bg-[#bbf7d0] text-[#15803d] rounded-lg text-[11px] font-bold">
+                    <Wallet className="w-3 h-3" /> Salary
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
         {/* 8-Column Table matching pbmax1 Image 1 */}
-        <div className="overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

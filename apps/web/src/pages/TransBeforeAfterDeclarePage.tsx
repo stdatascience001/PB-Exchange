@@ -168,8 +168,9 @@ export const TransBeforeAfterDeclarePage: React.FC<TransBeforeAfterDeclarePagePr
   // Opens the Jantri View popup for the viewed slip (the first listed one if none is viewed
   // yet). Its entries plus those of the party's other listed slips are fetched so the popup's
   // Consolidate Jantri toggle has them too.
-  const openJantriView = async () => {
-    const target = filteredRows.find(r => r.id === viewingId) || filteredRows[0];
+  // forId: the phone card's View opens that slip's Jantri straight away (desktop / F3 pass nothing)
+  const openJantriView = async (forId?: number) => {
+    const target = filteredRows.find(r => r.id === (forId ?? viewingId)) || filteredRows[0];
     if (!target) {
       toast.error(
         <div>
@@ -213,21 +214,30 @@ export const TransBeforeAfterDeclarePage: React.FC<TransBeforeAfterDeclarePagePr
   const totalAmount = filteredRows.reduce((s, r) => s + r.amount, 0);
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 p-2.5 flex flex-wrap items-center gap-2.5">
-        <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Trans Before-After Declare</span>
-        <span className="text-slate-600 font-medium">Shift</span>
-        <select id="tbad-shift" value={shiftId} onChange={(e) => handleShiftChange(e.target.value)} onKeyDown={enterTo('tbad-date-dd')} className="px-3 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 min-w-36">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
+      {/* Phone (below md): title, Shift | Date, Mode | Party, Search (F5) in a grid; the md:contents
+          wrappers leave the desktop row exactly as before (same fields and ids) */}
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5">
+        <span className="col-span-2 flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-1">
+          Trans Before-After Declare
+          {hasSearched && !loading && <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500 tracking-normal">{filteredRows.length} slip{filteredRows.length === 1 ? '' : 's'}</span>}
+        </span>
+        <div className="flex flex-col gap-1 min-w-0 md:contents">
+        <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Shift</span>
+        <select id="tbad-shift" value={shiftId} onChange={(e) => handleShiftChange(e.target.value)} onKeyDown={enterTo('tbad-date-dd')} className="w-full md:w-auto px-3 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 min-w-0 md:min-w-36">
           <option value="">-- ALL SHIFT --</option>
           {activeShifts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <span className="text-slate-600 font-medium">Date</span>
+        </div>
+        <div className="flex flex-col gap-1 min-w-0 md:contents [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+        <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Date</span>
         <DateDMYInput value={date} onChange={setDate} idPrefix="tbad-date" separator="-" onEnterFromYear={() => focusById('tbad-mode')} />
-        <select id="tbad-mode" value={mode} onChange={(e) => setMode(e.target.value as 'BEFORE' | 'AFTER')} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); partyRef.current?.focus(); partyRef.current?.select(); }} className="px-3 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
+        </div>
+        <select id="tbad-mode" value={mode} onChange={(e) => setMode(e.target.value as 'BEFORE' | 'AFTER')} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); partyRef.current?.focus(); partyRef.current?.select(); }} className="w-full md:w-auto px-3 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-bold text-slate-900 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
           <option value="BEFORE">Before Declare</option>
           <option value="AFTER">After Declare</option>
         </select>
-        <div className="w-56">
+        <div className="w-full md:w-56 min-w-0 [&_input]:py-2 md:[&_input]:py-1 [&_input]:rounded-lg md:[&_input]:rounded">
           <PartyPicker
             parties={parties}
             value={partySearch}
@@ -239,7 +249,7 @@ export const TransBeforeAfterDeclarePage: React.FC<TransBeforeAfterDeclarePagePr
             className="w-full px-2.5 py-1 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-900 uppercase placeholder:text-slate-300 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300"
           />
         </div>
-        <button id="tbad-search-btn" type="button" onClick={handleSearch} disabled={loading} className="px-4 py-1 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded shadow-xs focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+        <button id="tbad-search-btn" type="button" onClick={handleSearch} disabled={loading} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
           Search (F5)
           {/* Spinner while the list loads, as on live */}
           {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
@@ -247,10 +257,55 @@ export const TransBeforeAfterDeclarePage: React.FC<TransBeforeAfterDeclarePagePr
       </div>
 
       <div className="flex flex-col md:flex-row gap-2.5 flex-1">
-        <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col min-w-0">
+        <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col min-w-0">
+          {/* Phone: total bar, then a card per slip — tap = its numbers below; View = its Jantri View */}
+          <div className="md:hidden bg-[#f4f6fa] p-2 flex flex-col gap-2">
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2 flex items-center justify-between">
+              <span className="text-[11.5px] font-semibold">Slips: <span className="font-mono font-bold">{filteredRows.length}</span></span>
+              <span className="text-[11.5px] font-semibold">Amount: <span className="font-mono font-extrabold text-[14px]">{fmt(totalAmount)}</span></span>
+            </div>
+            {loading ? (
+              <div className="py-12 text-center text-slate-400 font-medium">Loading...</div>
+            ) : !hasSearched ? (
+              <div className="py-12 text-center text-slate-400 font-medium">Pick the shift and date, then tap Search.</div>
+            ) : filteredRows.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 font-medium">No records found for this filter.</div>
+            ) : filteredRows.map((r, idx) => (
+              <div key={r.id} onClick={() => handleView(r.id)}
+                className={`rounded-xl border shadow-sm p-3 cursor-pointer ${viewingId === r.id ? 'bg-[#f5f8ff] border-[#93c5fd]' : 'bg-white border-slate-200'}`}>
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">
+                      {r.partyName}
+                      {r.isD && <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded-full bg-[#dcfce7] text-[#15803d] text-[9.5px] font-bold align-middle">D ✓</span>}
+                    </div>
+                    <div className="font-mono text-[10.5px] text-slate-500">{r.rate}</div>
+                  </div>
+                  <div className="font-mono font-extrabold text-[15px] text-slate-900 shrink-0">{fmt(r.amount)}</div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Added</div>
+                    <div className="font-bold text-slate-900 uppercase text-[11px] truncate">{r.addedBy}</div>
+                    <div className="font-mono text-slate-500 text-[10px]">{formatTimestamp(r.createdAt)}</div>
+                  </div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Updated</div>
+                    <div className="font-bold text-slate-900 uppercase text-[11px] truncate">{r.updatedBy}</div>
+                    <div className="font-mono text-slate-500 text-[10px]">{formatTimestamp(r.updatedAt)}</div>
+                  </div>
+                </div>
+                <div className="mt-2.5 pt-2.5 border-t border-slate-200/80">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); openJantriView(r.id); }}
+                    className="w-full py-1.5 rounded-lg bg-[#1e3a8a] active:bg-[#172f70] text-white text-[11.5px] font-bold">View</button>
+                </div>
+              </div>
+            ))}
+          </div>
           {/* Live: the slip list scrolls inside its own box (own scrollbar) with the header on top
               and the total row at the bottom always in view; Sale / P&L stay below it */}
-          <div className="overflow-auto h-[calc(100vh-290px)] min-h-[220px] pbmax-table-scrollbar">
+          <div className="hidden md:block overflow-auto h-[calc(100vh-290px)] min-h-[220px] pbmax-table-scrollbar">
             <table className="w-full text-left text-xs border-separate border-spacing-0">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
@@ -341,10 +396,10 @@ export const TransBeforeAfterDeclarePage: React.FC<TransBeforeAfterDeclarePagePr
           </div>
         </div>
 
-        <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden w-full md:w-64 flex-shrink-0 flex flex-col">
+        <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden w-full md:w-64 flex-shrink-0 flex flex-col">
           {/* Live: the party's Number / Amount list scrolls on its own (own scrollbar), its header
               fixed on top; Jantri View (F3) stays below */}
-          <div className="overflow-auto h-[calc(100vh-290px)] min-h-[220px] pbmax-table-scrollbar">
+          <div className="overflow-auto h-[calc(100vh-290px)] min-h-[220px] max-md:h-auto max-md:min-h-0 max-md:max-h-72 pbmax-table-scrollbar">
           <table className="w-full text-left text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] border-b border-[#223b63]">
@@ -377,7 +432,7 @@ export const TransBeforeAfterDeclarePage: React.FC<TransBeforeAfterDeclarePagePr
             <button
               type="button"
               onClick={() => openJantriView()}
-              className="px-4 py-2 bg-[#eab308] hover:bg-[#ca8a04] text-white font-bold text-xs rounded shadow-xs"
+              className="w-full md:w-auto px-4 py-2.5 md:py-2 bg-[#eab308] hover:bg-[#ca8a04] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs"
             >
               Jantri View (F3)
             </button>

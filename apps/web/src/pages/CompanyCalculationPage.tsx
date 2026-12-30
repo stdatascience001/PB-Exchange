@@ -89,7 +89,8 @@ const JantriPanel: React.FC<{
         {headerAction}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse font-mono select-none table-fixed">
+        {/* phone: the 11-column grid keeps a readable width and scrolls sideways */}
+        <table className="w-full min-w-[520px] md:min-w-0 border-collapse font-mono select-none table-fixed">
           <thead>
             <tr className="text-white text-[9px]">
               {Array.from({ length: 10 }, (_, i) => (
@@ -355,39 +356,42 @@ export const CompanyCalculationPage: React.FC<CompanyCalculationPageProps> = ({ 
     <div
       ref={pageRef}
       style={pageHeight ? { height: pageHeight, maxHeight: pageHeight } : undefined}
-      className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs overflow-hidden"
+      className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs overflow-hidden max-md:!h-auto max-md:!max-h-none max-md:overflow-visible"
     >
-      <form onSubmit={handleSearch} className="bg-white rounded-md shadow-sm border border-slate-300 p-2.5 flex flex-wrap items-center gap-2.5">
+      {/* Phone (below md): a card — Back + title, Shift | Date, AMT LESS | % LESS, Search — same fields */}
+      <form onSubmit={handleSearch} className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5">
+        <div className="col-span-2 flex items-center gap-2 md:contents">
         <button type="button" onClick={() => onNavigate && onNavigate('dashboard')} className="p-1 text-slate-800 hover:bg-slate-100 rounded">
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <span className="font-bold text-sm text-slate-900 tracking-tight mr-3">Company Calculation</span>
+        <span className="font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-3">Company Calculation</span>
+        </div>
         <select
           value={selectedShift?.id || ''}
           onChange={(e) => {
             const s = shiftOptions.find(sh => sh.id === parseInt(e.target.value, 10));
             if (s) onSelectShift(s);
           }}
-          className="px-3 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fde68a] cursor-pointer min-w-32 shadow-xs"
+          className="min-w-0 px-3 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fde68a] cursor-pointer md:min-w-32 shadow-xs"
         >
           {shiftOptions.length === 0 && <option value="">NO ACTIVE SHIFT</option>}
           {shiftOptions.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fde68a]" />
-        <div className="flex items-center gap-1.5 ml-3">
-          <span className="text-slate-600 font-semibold text-[10px]">AMT LESS</span>
-          <input type="number" min="0" step="any" placeholder="AMT" value={amtLess} onChange={(e) => setAmtLess(e.target.value)} className="w-20 px-2 py-1 bg-white border border-slate-300 rounded text-xs focus:outline-none focus:bg-[#fde68a]" />
+        <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="min-w-0 px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fde68a]" />
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 md:ml-3 min-w-0">
+          <span className="text-slate-600 font-semibold text-[11px] md:text-[10px]">AMT LESS</span>
+          <input type="number" min="0" step="any" placeholder="AMT" value={amtLess} onChange={(e) => setAmtLess(e.target.value)} className="w-full md:w-20 px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs focus:outline-none focus:bg-[#fde68a]" />
         </div>
-        <div className="flex items-center gap-1.5 ml-3">
-          <span className="text-slate-600 font-semibold text-[10px]">% LESS</span>
-          <input type="number" min="0" max="100" step="any" placeholder="%" value={pctLess} onChange={(e) => setPctLess(e.target.value)} className="w-16 px-2 py-1 bg-white border border-slate-300 rounded text-xs focus:outline-none focus:bg-[#fde68a]" />
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 md:ml-3 min-w-0">
+          <span className="text-slate-600 font-semibold text-[11px] md:text-[10px]">% LESS</span>
+          <input type="number" min="0" max="100" step="any" placeholder="%" value={pctLess} onChange={(e) => setPctLess(e.target.value)} className="w-full md:w-16 px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs focus:outline-none focus:bg-[#fde68a]" />
         </div>
-        <button type="submit" className="px-8 py-1 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded shadow-xs">
+        <button type="submit" className="col-span-2 md:col-auto px-8 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs">
           Search
         </button>
       </form>
 
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col min-h-0">
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col min-h-0">
         <div className="flex border-b border-slate-200 px-2 flex-shrink-0">
           {tabBtn('main', 'Main')}
           {tabBtn('pnl', 'P&L')}
@@ -396,8 +400,8 @@ export const CompanyCalculationPage: React.FC<CompanyCalculationPageProps> = ({ 
         {loading ? (
           <div className="py-16 text-center text-slate-400">Loading...</div>
         ) : tab === 'main' ? (
-          <div className="flex-1 flex overflow-hidden min-h-0">
-            <div className="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-1.5 pbmax-table-scrollbar">
+          <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
+            <div className="flex-1 min-h-0 md:overflow-y-auto p-1.5 space-y-1.5 pbmax-table-scrollbar">
               <div className="flex flex-col xl:flex-row gap-1.5">
                 <JantriPanel
                   hl={declaredKeys}
@@ -425,7 +429,8 @@ export const CompanyCalculationPage: React.FC<CompanyCalculationPageProps> = ({ 
             </div>
 
             {/* SALE ASC */}
-            <div className="w-48 border-l border-slate-300 flex flex-col overflow-hidden min-h-0">
+            {/* (phone: under the panels, full width, its list capped and scrolling inside) */}
+            <div className="w-full md:w-48 border-t md:border-t-0 md:border-l border-slate-300 flex flex-col overflow-hidden min-h-0 max-md:max-h-[22rem]">
               <button
                 type="button"
                 onClick={() => setSaleDesc(d => !d)}
@@ -457,7 +462,7 @@ export const CompanyCalculationPage: React.FC<CompanyCalculationPageProps> = ({ 
           </div>
         ) : (
           /* P&L tab: one card per number */
-          <div className="flex-1 min-h-0 overflow-y-auto bg-black p-1 pbmax-table-scrollbar">
+          <div className="flex-1 min-h-0 md:overflow-y-auto bg-black p-1 pbmax-table-scrollbar">
             <div className="grid grid-cols-2 sm:grid-cols-5 xl:grid-cols-10 gap-1">
               {pnl.map(p => (
                 <div key={p.n} className="bg-white text-[9px] font-semibold leading-tight">

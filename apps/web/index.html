@@ -5,7 +5,17 @@
     <!-- Punjab King logo (browser tab icon) -->
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Installable app (desktop / phone): name, icons and window colour; see public/sw.js -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#1b2b48" />
+    <meta name="application-name" content="Punjab King" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Punjab King" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- viewport-fit=cover: on iPhone the app fills the screen behind the notch / home bar; the header
+         and pages leave room with env(safe-area-inset-*) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>PB Exchange - Operational & Transaction Management</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,5 +24,5 @@
   <body class="bg-[#0b1120] text-slate-100 antialiased font-sans">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    
+  </body>
 </html>

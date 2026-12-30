@@ -33,6 +33,7 @@ interface WaStatus {
   // the CRM's own replies in the groups (shift entries): current texts and the defaults
   replyTemplates?: Record<string, string>;
   replyTemplateDefaults?: Record<string, string>;
+  replyOff?: string[];
   connectRequested?: boolean;
   logoutRequested?: boolean;
   workerAlive: boolean;
@@ -357,6 +358,20 @@ export const WhatsAppGroupsPage: React.FC = () => {
     }
   };
 
+  // switch one shift-entry reply on / off (off = the CRM does not send it in the group)
+  const toggleTemplate = async (key: string, on: boolean) => {
+    setTplSaving(key);
+    try {
+      const res = await apiRequest<WaStatus>('/whatsapp/settings', { method: 'PUT', body: JSON.stringify({ replyEnabled: { [key]: on } }) });
+      setSt(res.data);
+      toast.success(on ? 'Auto message on' : 'Auto message off');
+    } catch (err: any) {
+      toast.error(err.message || 'Could not save');
+    } finally {
+      setTplSaving(null);
+    }
+  };
+
   // save one shift-entry reply text (empty or "Default" = back to the default text)
   const saveTemplate = async (key: string, text: string) => {
     setTplSaving(key);
@@ -485,12 +500,12 @@ export const WhatsAppGroupsPage: React.FC = () => {
   // Settings → Delete Data panel
   const fmtN = (n?: number) => (n ?? 0).toLocaleString('en-IN');
   const deletePanel = (
-    <div className={`${card} overflow-hidden`}>
+    <div className={`${card} overflow-hidden flex flex-col lg:min-h-0 lg:max-h-full`}>
       <div className="bg-[#152847] text-white px-4 py-2.5 flex items-center gap-2">
         <Trash2 size={15} className="text-red-300" />
         <span className="flex-1 font-bold text-[14px]">Delete Data</span>
       </div>
-      <div className="p-4 flex flex-col gap-4">
+      <div className="p-4 flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto pbmax-table-scrollbar">
         <div className="flex items-start gap-2 text-[11.5px] text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3">
           <TriangleAlert size={14} className="text-amber-600 shrink-0 mt-0.5" />
           <span>
@@ -609,16 +624,16 @@ export const WhatsAppGroupsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Detail */}
-        <div className="flex-1 min-w-0">
+        {/* Detail (on desktop the panel's body scrolls under its header) */}
+        <div className="flex-1 min-w-0 lg:min-h-0 flex flex-col">
           {settingsTab === 'account' ? (
-            <div className={`${card} overflow-hidden`}>
+            <div className={`${card} overflow-hidden flex flex-col lg:min-h-0 lg:max-h-full`}>
               <div className="bg-[#152847] text-white px-4 py-2.5 flex items-center gap-2">
                 <Smartphone size={15} className="text-emerald-300" />
                 <span className="flex-1 font-bold text-[14px]">WhatsApp Account Detail</span>
                 {status === 'CONNECTED' && <span className="px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-900 text-[10px] font-bold">Active Session</span>}
               </div>
-              <div className="p-4 flex flex-col gap-4">
+              <div className="p-4 flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto pbmax-table-scrollbar">
                 <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
                   <span className="h-11 w-11 rounded-full bg-[#152847] text-white font-bold text-[15px] flex items-center justify-center shrink-0">{initials}</span>
                   <div className="flex-1 min-w-0">
@@ -667,7 +682,7 @@ export const WhatsAppGroupsPage: React.FC = () => {
               </div>
             </div>
           ) : settingsTab === 'auto' ? (
-            <div className={`${card} overflow-hidden`}>
+            <div className={`${card} overflow-hidden flex flex-col lg:min-h-0 lg:max-h-full`}>
               <div className="bg-[#152847] text-white px-4 py-2.5 flex items-center gap-2">
                 <Reply size={15} className="text-indigo-200" />
                 <span className="flex-1 font-bold text-[14px]">Auto Reply</span>
@@ -675,7 +690,7 @@ export const WhatsAppGroupsPage: React.FC = () => {
                   {st?.autoReplyEnabled ? 'On' : 'Off'}
                 </span>
               </div>
-              <div className="p-4 flex flex-col gap-4">
+              <div className="p-4 flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto pbmax-table-scrollbar">
                 <div className="flex flex-col gap-2 pb-4 border-b border-slate-100">
                   <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-900">
                     <input type="checkbox" className={checkbox} checked={!!st?.autoReplyEnabled} onChange={e => saveAutoReply({ autoReplyEnabled: e.target.checked })} />
@@ -721,10 +736,18 @@ export const WhatsAppGroupsPage: React.FC = () => {
                     const def = st?.replyTemplateDefaults?.[t.key] ?? '';
                     const value = tplDraft[t.key] ?? saved;
                     const changed = value.trim() !== saved.trim();
+                    const isOn = !(st?.replyOff || []).includes(t.key);
                     return (
-                      <div key={t.key} className="rounded-xl border border-slate-200 bg-[#f8fafc] p-3 flex flex-col gap-2">
+                      <div key={t.key} className={`rounded-xl border p-3 flex flex-col gap-2 ${isOn ? 'border-slate-200 bg-[#f8fafc]' : 'border-slate-200 bg-slate-100'}`}>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-slate-900">{t.title}</span>
+                          {/* on / off: off = this auto message is not sent in the group */}
+                          <label className="flex items-center gap-2 cursor-pointer select-none" title={isOn ? 'On: sent in the group. Untick to stop it.' : 'Off: not sent. Tick to send it again.'}>
+                            <input type="checkbox" checked={isOn} disabled={tplSaving !== null}
+                              onChange={e => toggleTemplate(t.key, e.target.checked)}
+                              className="w-4 h-4 accent-[#0f6b4f] cursor-pointer disabled:opacity-50" />
+                            <span className={`font-bold ${isOn ? 'text-slate-900' : 'text-slate-500'}`}>{t.title}</span>
+                          </label>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${isOn ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300'}`}>{isOn ? 'On' : 'Off'}</span>
                           {saved !== def && <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">Edited</span>}
                           <span className="flex-1" />
                           {t.vars.map(v => (

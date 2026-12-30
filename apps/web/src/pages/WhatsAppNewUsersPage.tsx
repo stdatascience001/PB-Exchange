@@ -210,23 +210,26 @@ export const WhatsAppNewUsersPage: React.FC = () => {
   const td = 'py-1.5 px-2.5 border-r border-slate-200';
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col text-slate-800 font-sans text-xs">
-      <div className="bg-white border border-slate-300 rounded-md shadow-xs px-3 py-2 mb-2.5 flex flex-wrap items-center gap-2">
-        <span className="font-bold text-sm text-slate-900 mr-2">New Users</span>
-        <label className="text-slate-600">Status</label>
-        <select value={status} onChange={e => setStatus(e.target.value)} className="px-2 py-1 border border-slate-300 rounded text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col text-slate-800 font-sans text-xs">
+      {/* Phone (below md): a filter card — title, Status, Search box + Search, the summary pills */}
+      <div className="bg-white border border-slate-300 rounded-xl md:rounded-md shadow-xs p-3 md:px-3 md:py-2 mb-2 md:mb-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2">
+        <span className="col-span-2 font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 md:mr-2">New Users</span>
+        <label className="col-span-2 flex flex-col md:contents gap-1 min-w-0">
+          <span className="text-slate-600 text-[11px] md:text-xs font-semibold md:font-normal">Status</span>
+        <select value={status} onChange={e => setStatus(e.target.value)} className="w-full md:w-auto px-2 py-2 md:py-1 border border-slate-300 rounded-lg md:rounded text-xs">
           <option value="">ALL</option>
           <option value="NEW">NEW</option>
           <option value="LINKED">REGISTERED</option>
           <option value="IGNORED">IGNORED</option>
         </select>
+        </label>
         <input value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="SEARCH NAME / PHONE..."
           onKeyDown={e => { if (e.key === 'Enter') { if (searchInput !== search) setSearch(searchInput); else load(); } }}
-          className="px-2 py-1 border border-slate-300 rounded text-xs w-full sm:w-52" />
+          className="col-span-2 px-3 md:px-2 py-2.5 md:py-1 bg-[#f1f4fa] md:bg-white border border-slate-300 rounded-xl md:rounded text-[12.5px] md:text-xs w-full md:w-52" />
         <button type="button" onClick={() => { if (searchInput !== search) setSearch(searchInput); else load(); }}
-          className="px-3 py-1 bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold rounded">Search</button>
+          className="col-span-2 md:col-auto px-3 py-2.5 md:py-1 bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded">Search</button>
         {summary && (
-          <div className="sm:ml-auto flex flex-wrap gap-1.5 font-bold">
+          <div className="col-span-2 md:ml-auto flex flex-wrap gap-1.5 font-bold">
             <span className="px-2 py-1 rounded bg-orange-100 text-orange-800">New {summary.new}</span>
             <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Registered {summary.linked}</span>
             <span className="px-2 py-1 rounded bg-slate-100 text-slate-700">Ignored {summary.ignored}</span>
@@ -234,7 +237,91 @@ export const WhatsAppNewUsersPage: React.FC = () => {
         )}
       </div>
 
-      <div className="bg-white border border-slate-300 rounded-md shadow-xs overflow-hidden">
+      {/* Phone: a card per number — name, group, phone (tap = call), status + party, its waiting
+          messages, and the same actions */}
+      <div className="md:hidden flex flex-col gap-2">
+        {loading && rows.length === 0 ? (
+          <div className="py-12 text-center text-slate-400">Loading...</div>
+        ) : rows.length === 0 ? (
+          <div className="py-12 text-center text-slate-400">No new WhatsApp users.</div>
+        ) : rows.map((u, i) => (
+          <div key={u.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+            <div className="flex items-start gap-2">
+              <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{i + 1}</span>
+              <div className="flex-1 min-w-0">
+                <div className="font-extrabold text-[13.5px] text-slate-900 leading-tight break-words">{u.whatsappName || '—'}</div>
+                <a href={`tel:+${u.phone}`} className="font-mono text-[11px] text-[#1e4fa3] font-semibold">+{u.phone}</a>
+                {u.groupName && <div className="text-[10.5px] text-slate-500 truncate">{u.groupName}</div>}
+              </div>
+              <span className={`shrink-0 inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold ${USER_STATUS[u.status].cls}`}>{USER_STATUS[u.status].text}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+              <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                <div className="text-[9.5px] text-slate-500">Messages</div>
+                <div className="font-bold text-slate-900 text-[12px]">{u.messageCount}</div>
+              </div>
+              <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                <div className="text-[9.5px] text-slate-500">First · Last</div>
+                <div className="font-mono text-slate-700 text-[10px] leading-tight">{fmtTime(u.firstSeenAt)}</div>
+                <div className="font-mono text-slate-700 text-[10px] leading-tight">{fmtTime(u.lastSeenAt)}</div>
+              </div>
+              {(u.partyName || u.resolvedBy || u.note) && (
+                <div className="col-span-2 rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0 text-[11px]">
+                  {u.partyName && <div className="font-bold text-slate-800">Party: {u.partyName}</div>}
+                  {u.resolvedBy && <div className="text-[10px]"><b className="text-[#dc2626]">{u.resolvedBy}</b> · {fmtTime(u.resolvedAt)}</div>}
+                  {u.note && <div className="text-[10px] italic text-slate-500">{u.note}</div>}
+                </div>
+              )}
+            </div>
+            {u.messages.length > 0 && (
+              <div className="mt-2.5 space-y-1.5 max-h-72 overflow-y-auto">
+                {u.messages.map(m => (
+                  <div key={m.id} className="border border-slate-200 rounded-lg p-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <b>{m.shiftName}</b>
+                      <span className="font-bold font-mono">₹{fmtAmt(m.totalAmount)}</span>
+                      <span className={`px-1.5 py-px rounded text-[10px] font-bold ${MSG_STATUS[m.status].cls}`}>{MSG_STATUS[m.status].text}</span>
+                      <span className="text-slate-500 text-[10px] w-full">{fmtTime(m.receivedAt)}</span>
+                      {m.entryStatus && <span className="text-[10px] text-slate-600">Entry #{m.batchId}: <b>{m.entryStatus}</b></span>}
+                      {!m.openAtMessage && m.status === 'WAITING' && <span className="text-[10px] text-red-600 font-semibold">sent after shift time</span>}
+                    </div>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {m.entries.map((e, k) => (
+                        <span key={k} className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px]">{label(e)}={fmtAmt(e.amount)}</span>
+                      ))}
+                    </div>
+                    <div className="mt-1 text-[11px] text-slate-500 whitespace-pre-wrap break-words line-clamp-3">{m.message}</div>
+                    {m.error && <div className="mt-0.5 text-[11px] text-red-600">{m.error}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+            {u.status !== 'LINKED' && (
+              <div className="grid grid-cols-2 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80">
+                <>
+                    <button type="button" disabled={busyId !== null} onClick={() => setAdding(u)}
+                      className="py-2 rounded-lg bg-[#059669] active:bg-[#047857] text-white text-[11.5px] font-bold disabled:opacity-50">Add Party</button>
+                    <button type="button" disabled={busyId !== null}
+                      onClick={() => { setLinking(u); setPartyQuery(u.phone.slice(-10)); setPicked(null); setNote(''); }}
+                      className="py-2 rounded-lg bg-white text-[#047857] border border-[#059669] text-[11.5px] font-bold disabled:opacity-50">Link to party</button>
+                    <button type="button" disabled={busyId !== null} onClick={() => recheck(u)}
+                      className="py-2 rounded-lg bg-[#2563eb] active:bg-[#1d4ed8] text-white text-[11.5px] font-bold disabled:opacity-50">{busyId === u.id ? '...' : 'Check again'}</button>
+                </>
+                {u.status === 'NEW' && (
+                  <button type="button" disabled={busyId !== null} onClick={() => { setIgnoring(u); setNote(''); }}
+                    className="py-2 rounded-lg bg-slate-500 active:bg-slate-600 text-white text-[11.5px] font-bold disabled:opacity-50">Ignore</button>
+                )}
+                {u.status === 'IGNORED' && (
+                  <button type="button" disabled={busyId !== null} onClick={() => restore(u)}
+                    className="py-2 rounded-lg bg-slate-200 active:bg-slate-300 text-slate-800 text-[11.5px] font-bold disabled:opacity-50">Restore</button>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden md:block bg-white border border-slate-300 rounded-md shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>

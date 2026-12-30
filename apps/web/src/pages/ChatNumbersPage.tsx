@@ -190,33 +190,41 @@ export const ChatNumbersPage: React.FC = () => {
   const td = 'py-1.5 px-2.5 border-r border-slate-200';
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col text-slate-800 font-sans text-xs">
-      <div className="bg-white border border-slate-300 rounded-md shadow-xs px-3 py-2 mb-2.5 flex flex-wrap items-center gap-2">
-        <span className="font-bold text-sm text-slate-900 mr-2">WhatsApp Transaction</span>
-        <label className="text-slate-600">Date</label>
-        <input type="date" value={date} onChange={e => setDate(e.target.value)}
-          className="px-2 py-1 border border-slate-300 rounded text-xs" />
-        <label className="text-slate-600 ml-1">Shift</label>
-        <select value={shiftId} onChange={e => setShiftId(e.target.value)} className="px-2 py-1 border border-slate-300 rounded text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col text-slate-800 font-sans text-xs">
+      {/* Phone (below md): a filter card — title, Date | Shift, Status, Search box + Search, the
+          Pending / Accepted / Rejected summary — same fields and handlers */}
+      <div className="bg-white border border-slate-300 rounded-xl md:rounded-md shadow-xs p-3 md:px-3 md:py-2 mb-2 md:mb-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2">
+        <span className="col-span-2 font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 md:mr-2">WhatsApp Transaction</span>
+        <label className="flex flex-col md:contents gap-1 min-w-0">
+          <span className="text-slate-600 text-[11px] md:text-xs font-semibold md:font-normal">Date</span>
+          <input type="date" value={date} onChange={e => setDate(e.target.value)}
+            className="w-full md:w-auto px-2 py-2 md:py-1 border border-slate-300 rounded-lg md:rounded text-xs" />
+        </label>
+        <label className="flex flex-col md:contents gap-1 min-w-0">
+          <span className="text-slate-600 text-[11px] md:text-xs font-semibold md:font-normal md:ml-1">Shift</span>
+        <select value={shiftId} onChange={e => setShiftId(e.target.value)} className="w-full md:w-auto px-2 py-2 md:py-1 border border-slate-300 rounded-lg md:rounded text-xs">
           <option value="">-- ALL --</option>
           {shifts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <label className="text-slate-600 ml-1">Status</label>
-        <select value={status} onChange={e => setStatus(e.target.value)} className="px-2 py-1 border border-slate-300 rounded text-xs">
+        </label>
+        <label className="col-span-2 flex flex-col md:contents gap-1 min-w-0">
+          <span className="text-slate-600 text-[11px] md:text-xs font-semibold md:font-normal md:ml-1">Status</span>
+        <select value={status} onChange={e => setStatus(e.target.value)} className="w-full md:w-auto px-2 py-2 md:py-1 border border-slate-300 rounded-lg md:rounded text-xs">
           <option value="">ALL</option>
           <option value="PENDING">PENDING</option>
           <option value="ACCEPTED">ACCEPTED</option>
           <option value="REJECTED">REJECTED</option>
           <option value="CANCELLED">CANCELLED</option>
         </select>
+        </label>
         <input value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="SEARCH PARTY / USERNAME..."
           onKeyDown={e => { if (e.key === 'Enter') { if (searchInput !== search) setSearch(searchInput); else load(); } }}
-          className="px-2 py-1 border border-slate-300 rounded text-xs w-52" />
-        <button type="button" onClick={() => { if (searchInput !== search) setSearch(searchInput); else load(); }} className="px-3 py-1 bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold rounded">
+          className="col-span-2 px-3 md:px-2 py-2.5 md:py-1 bg-[#f1f4fa] md:bg-white border border-slate-300 rounded-xl md:rounded text-[12.5px] md:text-xs w-full md:w-52" />
+        <button type="button" onClick={() => { if (searchInput !== search) setSearch(searchInput); else load(); }} className="col-span-2 md:col-auto px-3 py-2.5 md:py-1 bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded">
           Search
         </button>
         {summary && (
-          <div className="ml-auto flex flex-wrap gap-1.5 font-bold">
+          <div className="col-span-2 md:ml-auto flex flex-wrap gap-1.5 font-bold">
             <span className="px-2 py-1 rounded bg-amber-100 text-amber-800">Pending {summary.pending} · ₹{fmtAmt(summary.pendingAmount)}</span>
             <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Accepted {summary.accepted} · ₹{fmtAmt(summary.acceptedAmount)}</span>
             <span className="px-2 py-1 rounded bg-red-100 text-red-700">Rejected {summary.rejected}</span>
@@ -224,7 +232,75 @@ export const ChatNumbersPage: React.FC = () => {
         )}
       </div>
 
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1">
+      {/* Phone: a card per entry — party (+ WhatsApp sender), time, shift / date, total, status
+          with its notes, action by, View / Accept / Reject */}
+      <div className="md:hidden flex-1 flex flex-col gap-2">
+        {loading ? (
+          <div className="py-12 text-center text-slate-400">Loading...</div>
+        ) : rows.length === 0 ? (
+          <div className="py-12 text-center text-slate-400">No chat entries found.</div>
+        ) : rows.map((b, i) => (
+          <div key={b.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+            <div className="flex items-start gap-2">
+              <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{i + 1}</span>
+              <div className="flex-1 min-w-0">
+                <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{b.partyName}</div>
+                <div className="font-mono text-[10.5px] text-slate-500">{b.userName} · {fmtTime(b.createdAt)}</div>
+              </div>
+              <div className="text-right shrink-0">
+                <span className={`inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold ${STATUS_STYLE[b.status] || ''}`}>{b.status}</span>
+                <div className="font-mono font-extrabold text-[15px] text-slate-900 mt-0.5">₹{fmtAmt(b.totalAmount)}</div>
+              </div>
+            </div>
+            {b.batchUid?.startsWith('WA-') && (
+              <div className="mt-2 text-[10.5px] text-slate-600 break-words">
+                <span className="inline-block px-1.5 py-px mr-1 rounded bg-[#dcfce7] text-[#0f6b4f] border border-[#bbf7d0] font-bold">WhatsApp</span>
+                {b.whatsapp && <>{b.whatsapp.senderName}{b.whatsapp.phone ? ` · +${b.whatsapp.phone}` : ''}{b.whatsapp.groupName ? ` · ${b.whatsapp.groupName}` : ''}</>}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+              <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                <div className="text-[9.5px] text-slate-500">Shift · Date</div>
+                <div className="font-bold text-slate-900 uppercase text-[11px] truncate">{b.shiftName}</div>
+                <div className="font-mono text-slate-500 text-[10px]">{fmtDate(b.businessDate)}</div>
+              </div>
+              <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                <div className="text-[9.5px] text-slate-500">Action By</div>
+                {b.actionBy
+                  ? <><div className="font-bold text-[#dc2626] text-[11px] truncate">{b.actionBy}</div><div className="font-mono text-slate-500 text-[10px]">{fmtTime(b.actionAt)}</div></>
+                  : <div className="text-slate-400 text-[11px]">-</div>}
+              </div>
+            </div>
+            {(b.slipNumber || !!b.editCount || b.note || (b.status === 'PENDING' && b.lastError) || (b.status === 'REJECTED' && b.rejectReason)) && (
+              <div className="mt-2 flex flex-col gap-0.5 text-[10.5px]">
+                {b.slipNumber && <div className="font-mono text-slate-500">Slip {b.slipNumber}</div>}
+                {!!b.editCount && <div className="font-bold text-amber-700">EDITED {fmtTime(b.editedAt ?? null)} ({b.editCount}×)</div>}
+                {b.note && <div className="text-slate-500 italic">Note: {b.note}</div>}
+                {b.status === 'PENDING' && b.lastError && <div className="text-red-600 font-semibold">Last try: {b.lastError}</div>}
+                {b.status === 'REJECTED' && b.rejectReason && <div className="text-red-600">Reason: {b.rejectReason}</div>}
+              </div>
+            )}
+            <div className={`grid ${b.status === 'PENDING' ? 'grid-cols-3' : 'grid-cols-1'} gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80`}>
+              <button type="button" onClick={() => setViewId(b.id)}
+                className="py-2 rounded-lg bg-[#2563eb] active:bg-[#1d4ed8] text-white text-[11.5px] font-bold">View</button>
+              {b.status === 'PENDING' && (
+                <>
+                  <button type="button" disabled={busyId !== null} onClick={() => accept(b)}
+                    className="py-2 rounded-lg bg-[#059669] active:bg-[#047857] text-white text-[11.5px] font-bold disabled:opacity-50">
+                    {busyId === b.id ? '...' : 'Accept'}
+                  </button>
+                  <button type="button" disabled={busyId !== null} onClick={() => { setRejecting(b); setReason(''); }}
+                    className="py-2 rounded-lg bg-[#fee2e2] active:bg-[#fecaca] text-[#b91c1c] text-[11.5px] font-bold disabled:opacity-50">
+                    Reject
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden md:block bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>

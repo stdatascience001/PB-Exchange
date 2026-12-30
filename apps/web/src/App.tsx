@@ -711,7 +711,7 @@ export const App: React.FC = () => {
           />
         )}
 
-        <main className={`flex-1 overflow-y-auto custom-scrollbar ${isMasterOrDashboard ? 'bg-[#eaedf2]' : 'bg-[#080d1a] text-slate-100'}`}>
+        <main className={`flex-1 overflow-y-auto custom-scrollbar pb-[env(safe-area-inset-bottom)] ${isMasterOrDashboard ? 'bg-[#eaedf2]' : 'bg-[#080d1a] text-slate-100'}`}>
           {currentPage === 'dashboard' && (
             <DashboardPage
               shifts={shifts}

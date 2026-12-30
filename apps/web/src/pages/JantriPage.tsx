@@ -254,15 +254,16 @@ export const JantriPage: React.FC<JantriPageProps> = ({
   };
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <div className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
-          <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">
+        {/* Phone (below md): title, Shift | Date, Excel in a grid — same fields and ids */}
+        <div className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
+          <span className="col-span-2 font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-1">
             {declareModeOnly ? 'Declare Jantri' : 'Jantri'}
           </span>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">Shift</span>
+          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 min-w-0 [&>div]:py-2 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Shift</span>
             <select
               id="jantri-shift"
               autoFocus
@@ -280,7 +281,7 @@ export const JantriPage: React.FC<JantriPageProps> = ({
                   el?.select();
                 }
               }}
-              className="px-3 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer min-w-32 shadow-xs"
+              className="w-full md:w-auto px-3 py-2 md:py-1 bg-[#fef08a] border border-amber-300 rounded-lg md:rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer min-w-0 md:min-w-32 shadow-xs"
             >
               {availableShifts.map(s => (
                 <option key={s.id} value={s.id}>{s.name}</option>
@@ -288,8 +289,8 @@ export const JantriPage: React.FC<JantriPageProps> = ({
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">Date</span>
+          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5 min-w-0 [&>div]:py-2 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Date</span>
             {/* DD-MM-YYYY; Enter steps DD -> MM -> YYYY (as live). Still sends YYYY-MM-DD. */}
             <DateDMYInput
               value={dateStr}
@@ -302,27 +303,36 @@ export const JantriPage: React.FC<JantriPageProps> = ({
           <button
             type="button"
             onClick={handleExportExcel}
-            className="ml-auto px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors"
+            className="col-span-2 md:col-auto md:ml-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors"
           >
             Excel
           </button>
         </div>
 
-        <div className="overflow-x-auto flex-1 p-2">
+        <div className="overflow-x-auto flex-1 p-1 md:p-2">
+          {/* Phone: the totals at a glance above the grid */}
+          {!loading && data && (
+            <div className="md:hidden mb-1.5 rounded-xl bg-[#152847] text-white px-3 py-2 grid grid-cols-4 gap-1 text-center">
+              <div><div className="text-[9px] text-white/60">Numbers</div><div className="font-mono font-bold text-[12px]">{numbersTotal > 0 ? Math.round(numbersTotal) : 0}</div></div>
+              <div><div className="text-[9px] text-white/60">Bahar</div><div className="font-mono font-bold text-[12px]">{baharTotal > 0 ? Math.round(baharTotal) : 0}</div></div>
+              <div><div className="text-[9px] text-white/60">Andar</div><div className="font-mono font-bold text-[12px]">{andarTotal > 0 ? Math.round(andarTotal) : 0}</div></div>
+              <div><div className="text-[9px] text-amber-300">Grand Total</div><div className="font-mono font-extrabold text-[13px]">{grandTotal > 0 ? Math.round(grandTotal).toLocaleString('en-IN') : 0}</div></div>
+            </div>
+          )}
           {loading ? (
             <div className="py-16 text-center text-slate-400 font-medium">Loading Jantri...</div>
           ) : !data ? (
             <div className="py-16 text-center text-slate-400 font-medium">No data available.</div>
           ) : (
-            <table className="w-full border-collapse text-xs font-mono select-none table-fixed">
+            <table className="w-full border-collapse text-[10.5px] md:text-xs font-mono select-none table-fixed">
               <thead className="bg-[#152847] text-white">
                 <tr>
                   {Array.from({ length: 10 }, (_, i) => (
-                    <th key={i + 1} className="py-1.5 sm:py-2 text-center text-xs font-bold border border-[#2b446f] w-[9.09%]">
+                    <th key={i + 1} className="py-1.5 sm:py-2 text-center text-[10.5px] md:text-xs font-bold border border-[#2b446f] w-[9.09%]">
                       {i + 1}
                     </th>
                   ))}
-                  <th className="py-1.5 sm:py-2 text-center text-xs font-bold border border-[#2b446f] w-[9.09%]">Total</th>
+                  <th className="py-1.5 sm:py-2 text-center text-[9.5px] md:text-xs font-bold border border-[#2b446f] w-[9.09%]">Total</th>
                 </tr>
               </thead>
               <tbody>
@@ -334,26 +344,26 @@ export const JantriPage: React.FC<JantriPageProps> = ({
                         const num = r * 10 + (c + 1);
                         const amt = getAmountForNum(num);
                         return (
-                          <td key={num} className={hlCls(declaredKeys, num, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-1 sm:px-1.5 align-middle")}>
-                            <span className="absolute top-0.5 left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
+                          <td key={num} className={hlCls(declaredKeys, num, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-0.5 md:px-1.5 align-top md:align-middle")}>
+                            <span className="block w-fit mt-0.5 md:mt-0 md:absolute md:top-0.5 md:left-0.5 text-[8.5px] md:text-[9px] font-bold px-0.5 md:px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
                               {num}
                             </span>
                             {amt > 0 ? (
-                              <span className="font-bold text-xs sm:text-[13px] text-slate-900 font-mono">
+                              <span className="block md:inline leading-tight font-bold text-[11px] md:text-[13px] text-slate-900 font-mono">
                                 {Math.round(amt)}
                               </span>
                             ) : null}
                           </td>
                         );
                       })}
-                      <td className="text-center font-bold text-slate-900 bg-white border border-slate-300 text-xs sm:text-[13px] font-mono">
+                      <td className="text-center font-bold text-slate-900 bg-white border border-slate-300 text-[10.5px] md:text-[13px] font-mono">
                         {rowTotal > 0 ? Math.round(rowTotal) : 0}
                       </td>
                     </tr>
                   );
                 })}
 
-                <tr className="bg-[#152847] text-white font-bold font-mono text-center text-xs sm:text-[13px]">
+                <tr className="bg-[#152847] text-white font-bold font-mono text-center text-[10.5px] md:text-[13px]">
                   {Array.from({ length: 10 }, (_, c) => {
                     const colTotal = getColTotal(c + 1);
                     return (
@@ -373,19 +383,19 @@ export const JantriPage: React.FC<JantriPageProps> = ({
                     const badgeLabel = `B${digit}`;
                     const bAmt = harufByDigit.get(String(digit))?.baharAmount || 0;
                     return (
-                      <td key={badgeLabel} className={hlCls(declaredKeys, badgeLabel, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-1 sm:px-1.5 align-middle")}>
-                        <span className="absolute top-0.5 left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
+                      <td key={badgeLabel} className={hlCls(declaredKeys, badgeLabel, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-0.5 md:px-1.5 align-top md:align-middle")}>
+                        <span className="block w-fit mt-0.5 md:mt-0 md:absolute md:top-0.5 md:left-0.5 text-[8.5px] md:text-[9px] font-bold px-0.5 md:px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
                           {badgeLabel}
                         </span>
                         {bAmt > 0 ? (
-                          <span className="font-bold text-xs sm:text-[13px] text-slate-900 font-mono">
+                          <span className="block md:inline leading-tight font-bold text-[11px] md:text-[13px] text-slate-900 font-mono">
                             {Math.round(bAmt)}
                           </span>
                         ) : null}
                       </td>
                     );
                   })}
-                  <td className="text-center font-bold text-slate-900 bg-white border border-slate-300 text-xs sm:text-[13px] font-mono">
+                  <td className="text-center font-bold text-slate-900 bg-white border border-slate-300 text-[10.5px] md:text-[13px] font-mono">
                     {baharTotal > 0 ? Math.round(baharTotal) : 0}
                   </td>
                 </tr>
@@ -396,28 +406,28 @@ export const JantriPage: React.FC<JantriPageProps> = ({
                     const badgeLabel = `A${digit}`;
                     const aAmt = harufByDigit.get(String(digit))?.andarAmount || 0;
                     return (
-                      <td key={badgeLabel} className={hlCls(declaredKeys, badgeLabel, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-1 sm:px-1.5 align-middle")}>
-                        <span className="absolute top-0.5 left-0.5 text-[9px] font-bold px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
+                      <td key={badgeLabel} className={hlCls(declaredKeys, badgeLabel, "relative h-8 sm:h-9 bg-white border border-slate-300 text-right px-0.5 md:px-1.5 align-top md:align-middle")}>
+                        <span className="block w-fit mt-0.5 md:mt-0 md:absolute md:top-0.5 md:left-0.5 text-[8.5px] md:text-[9px] font-bold px-0.5 md:px-1 rounded-xs bg-[#fef9c3] text-[#854d0e] leading-tight select-none">
                           {badgeLabel}
                         </span>
                         {aAmt > 0 ? (
-                          <span className="font-bold text-xs sm:text-[13px] text-slate-900 font-mono">
+                          <span className="block md:inline leading-tight font-bold text-[11px] md:text-[13px] text-slate-900 font-mono">
                             {Math.round(aAmt)}
                           </span>
                         ) : null}
                       </td>
                     );
                   })}
-                  <td className="text-center font-bold text-slate-900 bg-white border border-slate-300 text-xs sm:text-[13px] font-mono">
+                  <td className="text-center font-bold text-slate-900 bg-white border border-slate-300 text-[10.5px] md:text-[13px] font-mono">
                     {andarTotal > 0 ? Math.round(andarTotal) : 0}
                   </td>
                 </tr>
 
-                <tr className="bg-[#152847] text-white font-bold text-xs sm:text-[13px]">
+                <tr className="bg-[#152847] text-white font-bold text-[10.5px] md:text-[13px]">
                   {Array.from({ length: 9 }, (_, i) => (
                     <td key={i} className="py-1.5 sm:py-2 text-center border border-[#2b446f]">-</td>
                   ))}
-                  <td className="py-1.5 sm:py-2 text-center border border-[#2b446f] font-bold whitespace-nowrap">Grand Total</td>
+                  <td className="py-1 md:py-2 text-center border border-[#2b446f] font-bold text-[8px] md:text-[13px] leading-tight whitespace-normal md:whitespace-nowrap">Grand Total</td>
                   <td className="py-1.5 sm:py-2 text-center border border-[#2b446f] font-mono font-bold">
                     {grandTotal > 0 ? Math.round(grandTotal).toLocaleString('en-IN') : 0}
                   </td>

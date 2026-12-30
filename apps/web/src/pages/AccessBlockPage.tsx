@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../api/client.js';
-import { X } from 'lucide-react';
+import { X, Search, PlusCircle, RefreshCw, Trash2 } from 'lucide-react';
 
 interface BlockedIpItem {
   id: number;
@@ -93,10 +93,48 @@ export const AccessBlockPage: React.FC = () => {
   );
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-4 sm:p-5 flex flex-col justify-between text-slate-800 select-none">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-5 flex flex-col justify-between text-slate-800 select-none">
       <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+        {/* Phone (below md): title + count, a rounded search box, then Get Blocked IP and Add side by
+            side — the same search and buttons as the bar below (shown from md up) */}
+        <div className="md:hidden p-2.5 flex flex-col gap-2 border-b border-slate-200 bg-gradient-to-b from-white to-[#f7f9fc] text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-extrabold text-[17px] text-[#152847] tracking-tight">Access Block</span>
+            <span className="font-mono text-[11px] text-slate-500">{filteredIps.length} blocked</span>
+          </div>
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search IP, party or reason..."
+              className="w-full pl-9 pr-3 py-2.5 bg-[#f1f4fa] border border-slate-200 rounded-xl text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={fetchBlocked}
+              disabled={loading}
+              className="py-3 rounded-xl bg-[#152847] active:bg-[#0f1f38] text-white font-bold text-[12.5px] flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              {loading ? 'Loading...' : 'Get Blocked IP'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowModal(true)}
+              className="py-3 rounded-xl bg-gradient-to-b from-[#1f6fd6] to-[#1352ad] active:from-[#1354ab] active:to-[#0f4691] text-white font-bold text-[13px] shadow-md shadow-blue-900/20 flex items-center justify-center gap-2"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Add (F2)</span>
+            </button>
+          </div>
+        </div>
+
         {/* Subheader Filter Bar */}
-        <div className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200">
+        <div className="hidden md:flex p-3 sm:p-4 flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200">
           <div className="flex items-center gap-4">
             <span className="font-bold text-sm text-slate-700 mx-3">Access Block</span>
             <button
@@ -127,8 +165,45 @@ export const AccessBlockPage: React.FC = () => {
           </button>
         </div>
 
+        {/* Phone: one card per blocked IP — the same data and the same Delete (unblock) */}
+        <div className="md:hidden overflow-y-auto max-h-[calc(100dvh-230px)] min-h-[240px] bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {filteredIps.length === 0 ? (
+            <div className="py-8 text-center text-slate-400 text-xs">No blocked IP addresses currently active.</div>
+          ) : filteredIps.map((b, idx) => (
+            <div key={b.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3 text-xs">
+              <div className="flex items-start gap-2">
+                <span className="mt-px h-5 min-w-7 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-mono font-extrabold text-[13.5px] text-slate-900 break-all">{b.ipAddress}</div>
+                  <div className="mt-0.5 text-[10.5px] text-slate-500 uppercase">Party: <span className="font-bold text-slate-700">{b.partyName || '-'}</span></div>
+                </div>
+                <span className="shrink-0 px-2 py-1 rounded-md bg-[#fee2e2] text-[#b91c1c] text-[10px] font-bold uppercase">Blocked</span>
+              </div>
+              {b.reason && <div className="mt-2 rounded-lg bg-[#f1f4fa] px-2 py-1.5 text-[11px] text-slate-700">{b.reason}</div>}
+              <div className="grid grid-cols-2 gap-1.5 mt-2">
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">Added</div>
+                  <div className="font-bold text-slate-700 uppercase truncate">{b.addedBy || 'SYSTEM'}</div>
+                  <div className="font-mono text-[10px] text-slate-500">{stamp(b.createdAt)}</div>
+                </div>
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                  <div className="text-[9.5px] text-slate-500">Updated</div>
+                  <div className="font-bold text-slate-700 uppercase truncate">{b.updatedBy || b.addedBy || 'SYSTEM'}</div>
+                  <div className="font-mono text-[10px] text-slate-500">{stamp(b.updatedAt || b.createdAt)}</div>
+                </div>
+              </div>
+              <div className="flex justify-end mt-2.5 pt-2.5 border-t border-slate-200/80">
+                <button onClick={() => handleUnblock(b.id)}
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white rounded-lg text-[11px] font-bold shadow-sm">
+                  <Trash2 className="w-3 h-3" /> Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
         {/* Table */}
-        <div className="overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-xs whitespace-nowrap">

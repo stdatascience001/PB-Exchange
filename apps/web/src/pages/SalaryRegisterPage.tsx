@@ -130,26 +130,30 @@ export const SalaryRegisterPage: React.FC = () => {
   const totalNet = rows.reduce((s, r) => s + r.netSalary, 0);
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">Salary Register</span>
-            <span className="text-slate-600 font-medium">From</span>
-            <select id="salreg-fromMonth" value={fromMonth} onChange={(e) => setFromMonth(e.target.value)} onKeyDown={enterTo('salreg-fromYear')} className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
+        {/* Phone (below md): title + count, From month | year, To month | year, Agent, Search, Excel in a grid — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="col-span-2 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">
+            <span className="col-span-2 flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2">
+              Salary Register
+              {hasSearched && <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500">{rows.length} record{rows.length === 1 ? '' : 's'}</span>}
+            </span>
+            <span className="col-span-2 md:col-auto text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">From</span>
+            <select id="salreg-fromMonth" value={fromMonth} onChange={(e) => setFromMonth(e.target.value)} onKeyDown={enterTo('salreg-fromYear')} className="w-full md:w-auto px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
               {CALENDAR_MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
-            <select id="salreg-fromYear" value={fromYear} onChange={(e) => setFromYear(parseInt(e.target.value, 10))} onKeyDown={enterTo('salreg-toMonth')} className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
+            <select id="salreg-fromYear" value={fromYear} onChange={(e) => setFromYear(parseInt(e.target.value, 10))} onKeyDown={enterTo('salreg-toMonth')} className="w-full md:w-auto px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
               {Array.from({ length: 8 }, (_, i) => now.getFullYear() - i).map(y => <option key={y} value={y}>{y}</option>)}
             </select>
-            <span className="text-slate-600 font-medium">To</span>
-            <select id="salreg-toMonth" value={toMonth} onChange={(e) => setToMonth(e.target.value)} onKeyDown={enterTo('salreg-toYear')} className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
+            <span className="col-span-2 md:col-auto text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">To</span>
+            <select id="salreg-toMonth" value={toMonth} onChange={(e) => setToMonth(e.target.value)} onKeyDown={enterTo('salreg-toYear')} className="w-full md:w-auto px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
               {CALENDAR_MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
-            <select id="salreg-toYear" value={toYear} onChange={(e) => setToYear(parseInt(e.target.value, 10))} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); agentRef.current?.focus(); agentRef.current?.select(); }} className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
+            <select id="salreg-toYear" value={toYear} onChange={(e) => setToYear(parseInt(e.target.value, 10))} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); agentRef.current?.focus(); agentRef.current?.select(); }} className="w-full md:w-auto px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300">
               {Array.from({ length: 8 }, (_, i) => now.getFullYear() - i).map(y => <option key={y} value={y}>{y}</option>)}
             </select>
-            <div className="w-44">
+            <div className="col-span-2 md:col-auto w-full md:w-44 [&_input]:py-2 md:[&_input]:py-1 [&_input]:rounded-lg md:[&_input]:rounded">
               <PartyPicker
                 parties={agentOptions}
                 value={agentSearch}
@@ -161,18 +165,53 @@ export const SalaryRegisterPage: React.FC = () => {
                 className="w-full px-2.5 py-1 bg-white border border-slate-300 rounded text-xs text-slate-900 uppercase placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:bg-[#fef08a] focus:border-amber-300"
               />
             </div>
-            <button id="salreg-search-btn" type="submit" disabled={loading} className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+            <button id="salreg-search-btn" type="submit" disabled={loading} className="col-span-2 md:col-auto px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
               Search
               {/* Spinner while the list loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-x-auto flex-1">
+        {/* Phone: totals bar + a card per salary row (tick, staff, month, T-Days / Present / Pay Leave, Net, status) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Pick the months and tap Search.</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No salary records found for this filter.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2 flex items-center justify-between">
+              <span className="text-[11.5px] font-semibold">Total: <span className="font-mono font-bold">{rows.length}</span>{checked.size > 0 && <span className="text-amber-300"> · {checked.size} ticked</span>}</span>
+              <span className="text-[11.5px] font-semibold">Net: <span className="font-mono font-extrabold text-[14px]">{fmt(totalNet)}</span></span>
+            </div>
+            {rows.map((r, idx) => (
+              <div key={r.id} className={`rounded-xl border shadow-sm p-3 ${checked.has(r.id) ? 'bg-[#f5f8ff] border-[#93c5fd]' : 'bg-white border-slate-200'}`}>
+                <div className="flex items-start gap-2">
+                  <input type="checkbox" className="mt-1 w-4 h-4" checked={checked.has(r.id)} disabled={r.status === 'PAID'} onChange={() => toggleCheck(r.id)} />
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.name}</div>
+                    <div className="font-mono text-[10.5px] text-slate-500">{r.month}</div>
+                  </div>
+                  <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10.5px] font-bold ${r.status === 'PAID' ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-amber-100 text-amber-800'}`}>{r.status}</span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]"><div className="text-[9.5px] text-slate-500">T-Days</div><div className="font-mono font-bold text-slate-800">{r.tDays}</div></div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]"><div className="text-[9.5px] text-slate-500">Present</div><div className="font-mono font-bold text-emerald-700">{r.presentDays}</div></div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]"><div className="text-[9.5px] text-slate-500">Pay Leave</div><div className="font-mono font-bold text-slate-800">{r.payLeaveDays}</div></div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] text-right"><div className="text-[9.5px] text-slate-500">Net</div><div className="font-mono font-extrabold text-slate-900">{fmt(r.netSalary)}</div></div>
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
@@ -229,7 +268,7 @@ export const SalaryRegisterPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="pt-2.5 flex justify-end">
+      <div className="pt-2.5 flex justify-end [&>button]:w-full md:[&>button]:w-auto [&>button]:py-2.5 md:[&>button]:py-2 [&>button]:rounded-xl md:[&>button]:rounded">
         <button
           type="button"
           onClick={handlePaidSalaryProcess}

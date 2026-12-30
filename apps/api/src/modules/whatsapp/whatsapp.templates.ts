@@ -7,6 +7,9 @@ import { sql as pgSql } from '@pb/database';
 // Placeholders: {shift} {total} {count} {numbers} ("3 numbers") {slip} {reason} {phone}.
 // An empty {slip} / {reason} is dropped with the word before it ("Slip {slip}", "Reason: {reason}"),
 // as before, when there was no slip or no reason.
+//
+// Each reply can be switched off (checkbox on Settings → Auto Reply): the keys that are off are kept
+// in the same JSON as "_off": [...]; an off reply is not sent at all (replyText gives '').
 
 export const REPLY_TEMPLATE_KEYS = ['pending', 'accepted', 'rejected', 'duplicate', 'notRegistered', 'error'] as const;
 export type ReplyTemplateKey = typeof REPLY_TEMPLATE_KEYS[number];
@@ -23,24 +26,36 @@ export const DEFAULT_REPLY_TEMPLATES: Record<ReplyTemplateKey, string> = {
 export const MAX_TEMPLATE_LENGTH = 500;
 
 // read at most every 5 s (one reply per message; the setting changes rarely)
-let cache: { at: number; value: Partial<Record<ReplyTemplateKey, string>> } | null = null;
+let cache: { at: number; value: Record<string, any> } | null = null;
 
 export function clearReplyTemplateCache() {
   cache = null;
 }
 
-export async function getReplyTemplates(): Promise<Record<ReplyTemplateKey, string>> {
+async function loadSaved(): Promise<Record<string, any>> {
   if (!cache || Date.now() - cache.at > 5000) {
-    let saved: Partial<Record<ReplyTemplateKey, string>> = {};
+    let saved: Record<string, any> = {};
     try {
       const [r] = await pgSql<Array<{ t: any }>>`SELECT reply_templates AS t FROM wa_state WHERE id = 1`;
       if (r?.t && typeof r.t === 'object') saved = r.t;
     } catch { /* column not made yet: defaults */ }
     cache = { at: Date.now(), value: saved };
   }
+  return cache.value;
+}
+
+// the replies switched off (not sent)
+export async function getReplyOff(): Promise<ReplyTemplateKey[]> {
+  const saved = await loadSaved();
+  const off = Array.isArray(saved._off) ? saved._off : [];
+  return REPLY_TEMPLATE_KEYS.filter(k => off.includes(k));
+}
+
+export async function getReplyTemplates(): Promise<Record<ReplyTemplateKey, string>> {
+  const saved = await loadSaved();
   const out = { ...DEFAULT_REPLY_TEMPLATES };
   for (const k of REPLY_TEMPLATE_KEYS) {
-    const v = cache.value[k];
+    const v = saved[k];
     if (typeof v === 'string' && v.trim()) out[k] = v;
   }
   return out;
@@ -63,7 +78,9 @@ export function fillTemplate(template: string, vars: ReplyVars): string {
   return text.trim();
 }
 
+// '' when this reply is switched off: the caller then sends nothing
 export async function replyText(key: ReplyTemplateKey, vars: ReplyVars): Promise<string> {
+  if ((await getReplyOff()).includes(key)) return '';
   const t = await getReplyTemplates();
   return fillTemplate(t[key], vars);
 }

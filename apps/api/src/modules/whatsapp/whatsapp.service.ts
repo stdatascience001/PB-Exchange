@@ -5,7 +5,7 @@ import { AppError, NotFoundError } from '../../common/errors.js';
 import { ensureWhatsAppTables } from './whatsapp.db.js';
 import { ensureChatTables } from '../chat/chat.db.js';
 import { previewOf, whatsappEnabled } from './whatsapp.client.js';
-import { DEFAULT_REPLY_TEMPLATES, MAX_TEMPLATE_LENGTH, REPLY_TEMPLATE_KEYS, clearReplyTemplateCache, getReplyTemplates, type ReplyTemplateKey } from './whatsapp.templates.js';
+import { DEFAULT_REPLY_TEMPLATES, MAX_TEMPLATE_LENGTH, REPLY_TEMPLATE_KEYS, clearReplyTemplateCache, getReplyOff, getReplyTemplates, type ReplyTemplateKey } from './whatsapp.templates.js';
 
 // Transactions → WhatsApp Groups: what the page reads and asks for. The page never talks to the
 // WhatsApp connection itself (whatsapp.client.ts): it reads the tables, and a request (connect,
@@ -88,6 +88,8 @@ const settingsSchema = z.object({
   entriesEnabled: z.boolean().optional(),
   // the CRM's own group replies; an empty text goes back to the default
   replyTemplates: z.record(z.string(), z.string().max(MAX_TEMPLATE_LENGTH, `A reply is longer than ${MAX_TEMPLATE_LENGTH} characters`)).optional(),
+  // switch a reply on / off: { pending: false } = "Entry received" is not sent
+  replyEnabled: z.record(z.string(), z.boolean()).optional(),
 });
 
 const sendSchema = z.object({
@@ -100,9 +102,16 @@ export const WhatsAppService = {
     if (!whatsappEnabled()) {
       return { enabled: false, status: 'DISABLED', qr: null, phone: null, displayName: null, lastError: null,
         autoReplyEnabled: false, autoReplyText: '', personalEnabled: false, entriesEnabled: false, workerAlive: false,
-        replyTemplates: { ...DEFAULT_REPLY_TEMPLATES }, replyTemplateDefaults: DEFAULT_REPLY_TEMPLATES };
+        replyTemplates: { ...DEFAULT_REPLY_TEMPLATES }, replyTemplateDefaults: DEFAULT_REPLY_TEMPLATES, replyOff: [] as string[] };
     }
     await ensureWhatsAppTables();
+    // A logout the connection's process has not finished in 60 s (that process stuck, or
+    // WhatsApp unreachable): done here, so the page does not show "Logging out…" for ever
+    await pgSql`DELETE FROM wa_auth WHERE EXISTS (
+                  SELECT 1 FROM wa_state WHERE id = 1 AND logout_requested AND updated_at < NOW() - INTERVAL '60 seconds')`;
+    await pgSql`UPDATE wa_state SET status = 'IDLE', qr = NULL, phone = NULL, display_name = NULL,
+                  connect_requested = FALSE, logout_requested = FALSE, updated_at = NOW()
+                WHERE id = 1 AND logout_requested AND updated_at < NOW() - INTERVAL '60 seconds'`;
     const [s] = await pgSql<any[]>`
       SELECT status, qr, phone, display_name, last_error, auto_reply_enabled, auto_reply_text, personal_enabled, entries_enabled,
              connect_requested, logout_requested, (lease_until IS NOT NULL AND lease_until > NOW()) AS worker_alive
@@ -123,6 +132,8 @@ export const WhatsAppService = {
       // the CRM's own replies in the groups (edited ones, else the defaults) and the defaults
       replyTemplates: await getReplyTemplates(),
       replyTemplateDefaults: DEFAULT_REPLY_TEMPLATES,
+      // the replies switched off (not sent)
+      replyOff: await getReplyOff() as string[],
       connectRequested: !!s?.connect_requested,
       logoutRequested: !!s?.logout_requested,
       // the API process holding the connection is running (renewed its lease in the last 30 s)
@@ -165,13 +176,25 @@ export const WhatsAppService = {
     if (p.data.entriesEnabled !== undefined) fields.entries_enabled = p.data.entriesEnabled;
     if (p.data.replyTemplates) {
       const [cur] = await pgSql<Array<{ t: any }>>`SELECT reply_templates AS t FROM wa_state WHERE id = 1`;
-      const next: Record<string, string> = { ...(cur?.t && typeof cur.t === 'object' ? cur.t : {}) };
+      const next: Record<string, any> = { ...(cur?.t && typeof cur.t === 'object' ? cur.t : {}) };
       for (const [k, v] of Object.entries(p.data.replyTemplates)) {
         if (!(REPLY_TEMPLATE_KEYS as readonly string[]).includes(k)) continue;
         const text = v.trim();
         if (!text || text === DEFAULT_REPLY_TEMPLATES[k as ReplyTemplateKey]) delete next[k];
         else next[k] = text;
       }
+      await pgSql`UPDATE wa_state SET reply_templates = ${JSON.stringify(next)}::jsonb, updated_at = NOW() WHERE id = 1`;
+      clearReplyTemplateCache();
+    }
+    if (p.data.replyEnabled) {
+      const [cur] = await pgSql<Array<{ t: any }>>`SELECT reply_templates AS t FROM wa_state WHERE id = 1`;
+      const next: Record<string, any> = { ...(cur?.t && typeof cur.t === 'object' ? cur.t : {}) };
+      const off = new Set<string>(Array.isArray(next._off) ? next._off : []);
+      for (const [k, on] of Object.entries(p.data.replyEnabled)) {
+        if (!(REPLY_TEMPLATE_KEYS as readonly string[]).includes(k)) continue;
+        if (on) off.delete(k); else off.add(k);
+      }
+      if (off.size) next._off = [...off]; else delete next._off;
       await pgSql`UPDATE wa_state SET reply_templates = ${JSON.stringify(next)}::jsonb, updated_at = NOW() WHERE id = 1`;
       clearReplyTemplateCache();
     }

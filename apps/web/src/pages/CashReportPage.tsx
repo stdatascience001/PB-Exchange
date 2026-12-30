@@ -113,27 +113,73 @@ export const CashReportPage: React.FC = () => {
   const td = 'py-2 px-3 font-semibold text-slate-700 border-r border-slate-200';
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">{PAGE_TITLE}</span>
-            <span className="text-slate-600 font-semibold text-[11px] ml-4">From</span>
+        {/* Phone (below md): title + count, From / To rows, Search, Excel — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="col-span-2 grid grid-cols-[auto_1fr] items-center gap-2.5 md:flex md:flex-wrap md:items-center [&>div]:justify-center md:[&>div]:justify-start [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="col-span-2 flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2">
+              {PAGE_TITLE}
+              {hasSearched && !loading && <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500 tracking-normal">{list.length} record{list.length === 1 ? '' : 's'}</span>}
+            </span>
+            <span className="text-slate-600 font-semibold text-[11px] md:ml-4">From</span>
             <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="cashrpt-fromDate" separator="-" onEnterFromYear={() => focusById('cashrpt-toDate-dd')} />
-            <span className="text-slate-600 font-semibold text-[11px] mx-1">To</span>
+            <span className="text-slate-600 font-semibold text-[11px] md:mx-1">To</span>
             <DateDMYInput value={toDate} onChange={setToDate} idPrefix="cashrpt-toDate" separator="-" onEnterFromYear={() => focusById('cashrpt-search-btn')} />
-            <button id="cashrpt-search-btn" type="submit" disabled={loading} className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+            <button id="cashrpt-search-btn" type="submit" disabled={loading} className="col-span-2 px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
               Search
               {/* Spinner while the report loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 rounded-xl md:rounded text-[12.5px] md:text-xs bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-auto flex-1 max-h-[calc(100vh-190px)]">
+        {/* Phone: totals bar, then a card per party (Opening, Amount, Closing) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-10 text-center text-slate-400 font-medium">Pick From and To dates, then Search.</div>
+          ) : list.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No records found for this filter.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5">
+              <div className="text-[11.5px] font-semibold mb-1">Parties: <span className="font-mono font-bold">{list.length}</span></div>
+              <div className="grid grid-cols-3 gap-2 text-[10.5px]">
+                <div><div className="text-white/70">Opening</div><div className="font-mono font-bold text-[12.5px]">{fmt(data?.totalOpening || 0)}</div></div>
+                <div><div className="text-white/70">Amount</div><div className="font-mono font-bold text-[12.5px]">{fmt(data?.totalAmount || 0)}</div></div>
+                <div><div className="text-white/70">Closing</div><div className="font-mono font-extrabold text-[13px]">{fmt(data?.totalClosing || 0)}</div></div>
+              </div>
+            </div>
+            {list.map((r, idx) => (
+              <div key={r.ledgerId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0 font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight break-words">{r.partyName}</div>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Opening</div>
+                    <div className={`font-mono font-bold text-[12px] ${r.opening < 0 ? 'text-[#b91c1c]' : 'text-slate-900'}`}>{fmt(r.opening)}</div>
+                  </div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Amount</div>
+                    <div className={`font-mono font-bold text-[12px] ${r.amount < 0 ? 'text-[#b91c1c]' : 'text-slate-900'}`}>{fmt(r.amount)}</div>
+                  </div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Closing</div>
+                    <div className={`font-mono font-extrabold text-[12.5px] ${r.closing < 0 ? 'text-[#b91c1c]' : 'text-[#1e3a8a]'}`}>{fmt(r.closing)}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1 max-h-[calc(100vh-190px)]">
           <table className="w-auto min-w-[560px] text-left text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

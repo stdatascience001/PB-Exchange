@@ -36,8 +36,45 @@ const EXAMPLE = 'Example:\nDELHI BAZAAR\n2=10\n444=20\n5555=30';
 const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 // "2=10", "44 - 160", "A5:30", "₹" / "rs" allowed around the amount
-const NUMBER_LINE = /^([AaBb]?\d{1,4})\s*(?:[=:\-/,*xX]|\s)\s*(\d+(?:\.\d{1,2})?)$/;
+const NUMBER_LINE = /^([AaBb]?\d{1,4}|\d[AaBb])\s*(?:[=:\-/,*xX]|\s)\s*(\d+(?:\.\d{1,2})?)$/;
 const cleanLine = (l: string) => l.replace(/₹|\brs\.?/gi, ' ').replace(/\s+/g, ' ').trim();
+
+// Many numbers on one line, as parties also send them:
+//   "04=35#05=30#06=30#"            (# between, a # at the end allowed)
+//   "16(5)19(95)20(95)"             (number(amount), nothing between)
+//   "01(115), 02(330), 03(185)"     (number(amount), comma between)
+// Each piece is number=amount, number:amount or number(amount); # , ; or spaces between.
+const MULTI_PIECE = /(\d[AaBb]|[AaBb]?\d{1,4})\s*(?:=|:|\()\s*(\d+(?:\.\d{1,2})?)\s*\)?/y;
+const MULTI_SEP = /[\s#,;]*/y;
+// "Total: 24850", "total 1220", "TOTAL = 500" (a line of its own, or at the end of a number line)
+const TOTAL_LINE = /^total\b\s*[:=\-]?\s*(\d+(?:\.\d{1,2})?)$/i;
+const TOTAL_TAIL = /\s*\btotal\b\s*[:=\-]?\s*(\d+(?:\.\d{1,2})?)$/i;
+
+type Piece = { token: string; amount: string; raw: string };
+
+// A line of several pieces → the pieces; { bad } = it starts like numbers but a piece can't be read
+function splitMulti(line: string): { pieces: Piece[] } | { bad: string } | null {
+  const pieces: Piece[] = [];
+  let pos = 0;
+  for (;;) {
+    MULTI_SEP.lastIndex = pos;
+    MULTI_SEP.exec(line);
+    pos = MULTI_SEP.lastIndex;
+    if (pos >= line.length) break;
+    MULTI_PIECE.lastIndex = pos;
+    const hit = MULTI_PIECE.exec(line);
+    if (!hit) {
+      if (!pieces.length) return null; // not a number line (e.g. the shift name, a chat text)
+      const rest = line.slice(pos);
+      return { bad: rest.split(/[\s#,;]/)[0].slice(0, 20) || rest.slice(0, 20) };
+    }
+    pieces.push({ token: hit[1], amount: hit[2], raw: hit[0].trim() });
+    pos = MULTI_PIECE.lastIndex;
+  }
+  return pieces.length ? { pieces } : null;
+}
+
+const shortLine = (l: string) => (l.length > 80 ? `${l.slice(0, 80)}…` : l);
 
 export type Entry = { entryType: ChatEntryType; numberValue: string; amount: number };
 
@@ -45,10 +82,14 @@ export type Entry = { entryType: ChatEntryType; numberValue: string; amount: num
 function toEntry(token: string, amount: number): Entry {
   let entryType: ChatEntryType = 'DARA';
   let numberValue = token;
-  const prefixed = token.match(/^([AaBb])(\d)$/);
-  if (prefixed) {
-    entryType = prefixed[1].toUpperCase() === 'A' ? 'HARUF_ANDAR' : 'HARUF_BAHAR';
-    numberValue = prefixed[2];
+  // "A5" / "B3", or the digit first: "5A" / "3B" (as some parties write it, e.g. 0B(375) = B0)
+  const letterFirst = token.match(/^([AaBb])(\d)$/);
+  const digitFirst = token.match(/^(\d)([AaBb])$/);
+  const haruf = letterFirst ? { letter: letterFirst[1], digit: letterFirst[2] }
+    : digitFirst ? { letter: digitFirst[2], digit: digitFirst[1] } : null;
+  if (haruf) {
+    entryType = haruf.letter.toUpperCase() === 'A' ? 'HARUF_ANDAR' : 'HARUF_BAHAR';
+    numberValue = haruf.digit;
   } else if (/^(\d)\1{3}$/.test(token)) {
     entryType = 'HARUF_ANDAR';
     numberValue = token[0];
@@ -94,6 +135,7 @@ export const PENDING_TEXT = (shiftName: string, total: number, count: number) =>
   replyText('pending', { shift: shiftName, total: fmt(total), count, numbers: numbersWord(count) });
 
 async function reply(m: Pick<IncomingEntryMessage, 'chatJid' | 'waMessageId' | 'preview'>, text: string) {
+  if (!text) return; // this reply is switched off on Settings → Auto Reply
   await pgSql`
     INSERT INTO wa_messages (group_jid, from_me, kind, body, quoted_wa_id, quoted_body, status, auto_reply, sent_by_name)
     VALUES (${m.chatJid}, TRUE, 'text', ${text}, ${m.waMessageId}, ${m.preview}, 'QUEUED', TRUE, ${REPLY_BY})`;
@@ -108,11 +150,27 @@ export type ParsedEntryText =
 export function parseEntryText(body: string, shifts: Array<{ id: number; name: string }>): ParsedEntryText {
   const lines = body.split(/\r?\n/).map(cleanLine).filter(Boolean);
   if (!lines.length) return { kind: 'ignore' };
-  const numberLines: Array<{ token: string; amount: string; raw: string }> = [];
+  const numberLines: Piece[] = [];
   const textLines: string[] = [];
-  for (const l of lines) {
+  const badPieces: string[] = []; // a number line with a piece that can't be read (e.g. "0B(375)")
+  let statedTotal: number | null = null; // "Total: 24850" written by the party: checked below
+  for (const raw of lines) {
+    let l = raw;
+    const totalOnly = l.match(TOTAL_LINE);
+    if (totalOnly) { statedTotal = Number(totalOnly[1]); continue; }
     const hit = l.match(NUMBER_LINE);
-    if (hit) numberLines.push({ token: hit[1], amount: hit[2], raw: l });
+    if (hit) { numberLines.push({ token: hit[1], amount: hit[2], raw: l }); continue; }
+    // "85(10)96(70)98(185) total 1220": the total at the end of a number line
+    const tail = l.match(TOTAL_TAIL);
+    if (tail && tail.index && tail.index > 0) {
+      const before = l.slice(0, tail.index).trim();
+      if (splitMulti(before) || NUMBER_LINE.test(before)) { statedTotal = Number(tail[1]); l = before; }
+    }
+    const one = l.match(NUMBER_LINE);
+    if (one) { numberLines.push({ token: one[1], amount: one[2], raw: l }); continue; }
+    const multi = splitMulti(l);
+    if (multi && 'pieces' in multi) numberLines.push(...multi.pieces);
+    else if (multi && 'bad' in multi) badPieces.push(multi.bad);
     else textLines.push(l);
   }
 
@@ -135,7 +193,10 @@ export function parseEntryText(body: string, shifts: Array<{ id: number; name: s
   }
   const shift = matches[0];
   if (textLines.length > 1) {
-    return { kind: 'error', reason: `Line not understood: "${textLines[1]}". Write one number per line as number=amount.\n${EXAMPLE}` };
+    return { kind: 'error', reason: `Line not understood: "${shortLine(textLines[1])}". Write one number per line as number=amount.\n${EXAMPLE}` };
+  }
+  if (badPieces.length) {
+    return { kind: 'error', reason: `${shift.name}: "${badPieces[0]}" is not a valid number. Write number=amount or number(amount), e.g. 04=35 or 04(35). Entry not added.` };
   }
   if (!numberLines.length) return { kind: 'error', reason: `${shift.name}: no numbers found.\n${EXAMPLE}` };
   if (numberLines.length > MAX_ENTRIES_PER_BATCH) {
@@ -147,7 +208,14 @@ export function parseEntryText(body: string, shifts: Array<{ id: number; name: s
     try {
       entries.push(toEntry(n.token, Number(n.amount)));
     } catch (err: any) {
-      return { kind: 'error', reason: `${shift.name}: line "${n.raw}": ${err?.message || 'invalid'}` };
+      return { kind: 'error', reason: `${shift.name}: line "${shortLine(n.raw)}": ${err?.message || 'invalid'}` };
+    }
+  }
+  // The party wrote a total: the numbers must add up to it (a typo in a number or the total)
+  if (statedTotal !== null) {
+    const sum = Math.round(entries.reduce((t, e) => t + e.amount, 0) * 100) / 100;
+    if (Math.abs(sum - statedTotal) > 0.001) {
+      return { kind: 'error', reason: `${shift.name}: total written ₹${fmt(statedTotal)}, but the ${entries.length} numbers add up to ₹${fmt(sum)}. Please check and send again. Entry not added.` };
     }
   }
   return { kind: 'parsed', shift, entries };

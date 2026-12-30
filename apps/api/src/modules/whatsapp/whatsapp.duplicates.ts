@@ -157,10 +157,12 @@ export const WhatsAppDuplicates = {
       const [m] = await tx`
         SELECT m.group_jid, m.wa_message_id, m.body, s.name AS shift_name
         FROM wa_messages m JOIN shifts s ON s.id = ${d.shift_id} WHERE m.id = ${d.message_id}`;
-      if (m) {
+      // (no reply when "Entry received" is switched off on Settings → Auto Reply)
+      const pendingText = m ? await PENDING_TEXT(m.shift_name, parseFloat(d.total_amount), entries.length) : '';
+      if (m && pendingText) {
         await tx`
           INSERT INTO wa_messages (group_jid, from_me, kind, body, quoted_wa_id, quoted_body, status, auto_reply, sent_by_name)
-          VALUES (${m.group_jid}, TRUE, 'text', ${await PENDING_TEXT(m.shift_name, parseFloat(d.total_amount), entries.length)},
+          VALUES (${m.group_jid}, TRUE, 'text', ${pendingText},
                   ${m.wa_message_id}, ${String(m.body || '').slice(0, 200)}, 'QUEUED', TRUE, 'Shift entry')`;
       }
       return { batchId: b.id as number, ledgerId: d.ledger_id as number };

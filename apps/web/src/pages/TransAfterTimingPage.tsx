@@ -103,27 +103,76 @@ export const TransAfterTimingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs relative">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs relative">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">Trans After Timing</span>
-            <span className="text-slate-600 font-medium">From</span>
+        {/* Phone (below md): title + count, From | To (labels above), Search, Excel — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="col-span-2 grid grid-cols-2 gap-x-2.5 gap-y-1 md:flex md:flex-wrap md:items-center md:gap-2.5 [&>div]:justify-center md:[&>div]:justify-start [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="col-span-2 flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2 mb-1.5 md:mb-0">
+              Trans After Timing
+              {searched && <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500">{rows.length} record{rows.length === 1 ? '' : 's'}</span>}
+            </span>
+            <span className="row-start-2 md:row-auto text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">From</span>
             <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="tat-fromDate" separator="-" onEnterFromYear={() => focusById('tat-toDate-dd')} />
-            <span className="text-slate-600 font-medium">To</span>
+            <span className="row-start-2 col-start-2 md:row-auto md:col-auto text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">To</span>
             <DateDMYInput value={toDate} onChange={setToDate} idPrefix="tat-toDate" separator="-" onEnterFromYear={() => focusById('tat-search-btn')} />
-            <button id="tat-search-btn" type="submit" disabled={loading} className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+            <button id="tat-search-btn" type="submit" disabled={loading} className="col-span-2 mt-1.5 md:mt-0 px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
               Search
               {/* Spinner while the report loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-x-auto flex-1">
+        {/* Phone: summary bar, then a card per slip entered after the shift timing */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">{searched ? 'No records found for this filter.' : 'Choose a date range and Search.'}</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2 flex items-center justify-between">
+              <span className="text-[11.5px] font-semibold">Rows: <span className="font-mono font-bold">{rows.length}</span></span>
+              <span className="text-[11.5px] font-semibold">Amount: <span className="font-mono font-extrabold text-[14px]">{fmt(rows.reduce((t, r) => t + (r.amount || 0), 0))}</span></span>
+            </div>
+            {rows.map((r, idx) => (
+              <div key={r.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.partyName}</div>
+                    <div className="text-[10.5px] text-slate-500"><span className="font-bold uppercase text-slate-700">{r.shiftName}</span> · <span className="font-mono">{r.date.split('-').reverse().join('-')}</span></div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'ACTIVE' ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>{r.status}</span>
+                    <div className="font-mono font-extrabold text-[15px] text-slate-900 mt-0.5">{fmt(r.amount)}</div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Added</div>
+                    <div className="font-bold text-slate-900 uppercase text-[11px] truncate">{r.addedBy}</div>
+                    <div className="font-mono text-slate-500 text-[10px]">{formatTimestamp(r.createdAt)}</div>
+                  </div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Updated</div>
+                    <div className="font-bold text-slate-900 uppercase text-[11px] truncate">{r.updatedBy}</div>
+                    <div className="font-mono text-slate-500 text-[10px]">{formatTimestamp(r.updatedAt)}</div>
+                  </div>
+                  <div className="col-span-2 rounded-lg px-2 py-1.5 bg-amber-50 min-w-0 flex items-center justify-between">
+                    <span className="text-[9.5px] text-amber-700 font-semibold">Allow Till</span>
+                    <span className="font-mono text-amber-900 text-[11px] font-bold">{formatTimestamp(r.allowTill)}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

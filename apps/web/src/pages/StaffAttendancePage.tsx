@@ -113,28 +113,86 @@ export const StaffAttendancePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
+        {/* Phone (below md): title + count, From | To (labels above), Search, Excel — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
           {/* Title / labels spelled as on the live page ("Staff Attandance") */}
-          <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">Staff Attandance</span>
-          <span className="text-slate-600 font-medium">From</span>
+          <span className="col-span-2 flex items-center justify-between md:block font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2">
+            Staff Attandance
+            {hasSearched && !loading && <span className="md:hidden font-mono font-semibold text-[11px] text-slate-500">{rows.length} staff</span>}
+          </span>
+          <div className="flex flex-col gap-1 min-w-0 md:contents [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+          <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">From</span>
           {/* DD / MM / YYYY as live; Enter steps DD -> MM -> YYYY -> To -> Search */}
           <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="att-from" onEnterFromYear={() => { const el = document.getElementById('att-to-dd') as HTMLInputElement | null; el?.focus(); el?.select(); }} />
-          <span className="text-slate-600 font-medium">To</span>
+          </div>
+          <div className="flex flex-col gap-1 min-w-0 md:contents [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+          <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">To</span>
           <DateDMYInput value={toDate} onChange={setToDate} idPrefix="att-to" onEnterFromYear={() => document.getElementById('att-search-btn')?.focus()} />
-          <button id="att-search-btn" type="submit" disabled={loading} className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+          </div>
+          <button id="att-search-btn" type="submit" disabled={loading} className="col-span-2 md:col-auto px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
             Search
             {/* Spinner while the report loads, as on live */}
             {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
           </button>
-          <button type="button" onClick={handleExportExcel} className="ml-auto px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto md:ml-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
+        {/* Phone: totals bar + a card per staff (name opens the date-wise popup) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Pick the dates and tap Search.</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No staff found.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] font-semibold">
+              <span>Staff: <span className="font-mono font-bold">{rows.length}</span></span>
+              <span>Attandance: <span className="font-mono font-bold text-emerald-300">{rows.reduce((t, r) => t + (r.attendance || 0), 0)}</span></span>
+              <span>Count: <span className="font-mono font-extrabold text-[14px]">{fmt(rows.reduce((t, r) => t + (r.count || 0), 0))}</span></span>
+            </div>
+            {rows.map((r, idx) => (
+              <div key={r.staffId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <button type="button" onClick={() => openDetail(r)} title="Date-wise attendance"
+                      className="text-left font-extrabold text-[13.5px] text-[#1e3a8a] uppercase leading-tight underline decoration-dotted underline-offset-2">{r.name}</button>
+                    <div className="text-[10.5px] text-slate-500">
+                      {r.mobile && <a href={`tel:${r.mobile}`} className="font-mono text-[#1e4fa3]">{r.mobile}</a>}
+                      {r.mobile && r.address ? ' · ' : ''}<span className="uppercase">{r.address}</span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[9.5px] text-slate-500">Count</div>
+                    <div className="font-mono font-extrabold text-[15px] text-slate-900">{fmt(r.count)}</div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5 mt-2.5 text-center">
+                  {([
+                    ['Days', r.days, 'text-slate-800'],
+                    ['Attand.', r.attendance, 'text-emerald-700'],
+                    ['Paid', r.paid, 'text-slate-800'],
+                    ['UnPaid', r.unpaid, 'text-slate-800'],
+                    ['Absent', r.absent, 'text-rose-700'],
+                  ] as const).map(([k, v, cls]) => (
+                    <div key={k} className="rounded-lg px-1 py-1.5 bg-[#f1f4fa]">
+                      <div className="text-[9px] text-slate-500">{k}</div>
+                      <div className={`font-mono font-bold text-[12.5px] ${cls}`}>{v}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
         {/* Scrolls inside its own box with the header row pinned, as on live */}
-        <div className="overflow-auto flex-1 max-h-[calc(100vh-230px)] min-h-[240px] pbmax-table-scrollbar">
+        <div className="hidden md:block overflow-auto flex-1 max-h-[calc(100vh-230px)] min-h-[240px] pbmax-table-scrollbar">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
@@ -195,7 +253,27 @@ export const StaffAttendancePage: React.FC = () => {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="overflow-auto p-1 pbmax-table-scrollbar">
+            {/* Phone: one row card per day */}
+            <div className="md:hidden overflow-auto p-2 flex flex-col gap-1.5 bg-[#f4f6fa]">
+              {detailLoading ? (
+                <div className="py-6 text-center text-slate-400">Loading...</div>
+              ) : detail.days.length === 0 ? (
+                <div className="py-6 text-center text-slate-400">Record not avaliable!</div>
+              ) : detail.days.map((d, i) => (
+                <div key={d.date} className="rounded-lg border border-slate-200 bg-white px-3 py-2 flex items-center gap-2">
+                  <span className="h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{i + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-slate-800 text-[12px]">{d.date}</div>
+                    <div className="text-[10px] text-slate-500 truncate">{detail.mobile}{detail.mobile && detail.address ? ' · ' : ''}<span className="uppercase">{detail.address}</span></div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[9px] text-slate-500">Count</div>
+                    <div className="font-mono font-bold text-[13px] text-slate-900">{d.count}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block overflow-auto p-1 pbmax-table-scrollbar">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="sticky top-0">
                   <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

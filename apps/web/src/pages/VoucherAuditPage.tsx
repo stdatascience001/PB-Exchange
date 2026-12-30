@@ -130,9 +130,11 @@ export const VoucherAuditPage: React.FC<VoucherAuditPageProps> = ({ onNavigate }
   };
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
+        {/* Phone (below md): Back + title, Date from-to, Audit, Search | Excel in a grid — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
+          <div className="col-span-2 flex items-center gap-2 md:contents">
           <button
             type="button"
             onClick={() => onNavigate && onNavigate('vouchers')}
@@ -142,23 +144,25 @@ export const VoucherAuditPage: React.FC<VoucherAuditPageProps> = ({ onNavigate }
             <ArrowLeft className="w-4 h-4" />
           </button>
 
-          <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Voucher Audit</span>
+          <span className="font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-1">Voucher Audit</span>
+          <span className="md:hidden ml-auto font-mono font-semibold text-[11px] text-slate-500">{list.length} voucher{list.length === 1 ? '' : 's'}</span>
+          </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">Date</span>
+          <div className="col-span-2 flex flex-wrap md:flex-nowrap items-center gap-1.5 [&>div]:flex-1 md:[&>div]:flex-none [&>div]:justify-center md:[&>div]:justify-start [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="w-full md:w-auto text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Date</span>
             {/* DD / MM / YYYY as live */}
             <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="va-from" onEnterFromYear={() => focusVa('va-to-dd')} />
             <DateDMYInput value={toDate} onChange={setToDate} idPrefix="va-to" onEnterFromYear={() => focusVa('va-audit')} />
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">Audit</span>
+          <div className="col-span-2 flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Audit</span>
             <select
               id="va-audit"
               value={auditStatus}
               onChange={(e) => setAuditStatus(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusVa('va-search-btn'); } }}
-              className="px-2.5 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 cursor-pointer shadow-xs"
+              className="px-2.5 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:bg-[#fef08a] focus:border-amber-300 cursor-pointer shadow-xs"
             >
               <option value="FOR_AUDIT">FOR AUDIT</option>
               <option value="ALLOWED">ALLOWED</option>
@@ -171,7 +175,7 @@ export const VoucherAuditPage: React.FC<VoucherAuditPageProps> = ({ onNavigate }
             id="va-search-btn"
             type="submit"
             disabled={loading}
-            className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5"
+            className="px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5"
           >
             Search
             {/* Spinner while the list loads, as on live */}
@@ -181,13 +185,50 @@ export const VoucherAuditPage: React.FC<VoucherAuditPageProps> = ({ onNavigate }
           <button
             type="button"
             onClick={handleExportExcel}
-            className="ml-auto px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors"
+            className="md:ml-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors"
           >
             Excel
           </button>
         </form>
 
-        <div className="overflow-x-auto flex-1">
+        {/* Phone: a card per voucher (V-Date, Ledger, Amount, O-Ledger, For, Allow / Cancel) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading vouchers...</div>
+          ) : list.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No vouchers found for this filter.</div>
+          ) : list.map((v, idx) => (
+            <div key={v.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+              <div className="flex items-start gap-2">
+                <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{v.partyName}</div>
+                  <div className="font-mono text-[10.5px] text-slate-500">{formatDateOnly(v.createdAt)}</div>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                    v.auditStatus === 'ALLOWED' ? 'bg-emerald-100 text-emerald-800'
+                    : v.auditStatus === 'CANCELED' ? 'bg-rose-100 text-rose-800'
+                    : 'bg-amber-100 text-amber-800'
+                  }`}>{v.auditStatus.replace('_', ' ')}</span>
+                  <div className="font-mono font-extrabold text-[15px] text-slate-900 mt-0.5">{v.totalAmount.toLocaleString('en-IN')}</div>
+                </div>
+              </div>
+              <div className="mt-2.5 rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                <div className="text-[9.5px] text-slate-500">O-Ledger</div>
+                <div className="font-bold text-slate-900 uppercase text-[11.5px] break-words">{v.oppositePartyName || '-'}</div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80">
+                <button type="button" onClick={() => handleAuditAction(v.id, 'ALLOWED')}
+                  className="py-1.5 rounded-lg bg-[#e0f2fe] active:bg-[#bae6fd] text-[#0369a1] text-[11.5px] font-bold">Allow</button>
+                <button type="button" onClick={() => handleAuditAction(v.id, 'CANCELED')}
+                  className="py-1.5 rounded-lg bg-[#fee2e2] active:bg-[#fecaca] text-[#b91c1c] text-[11.5px] font-bold">Cancel</button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

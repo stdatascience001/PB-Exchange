@@ -271,14 +271,18 @@ export const DailyReportPage: React.FC<DailyReportPageProps> = ({ shifts = [], o
     <div
       ref={pageRef}
       style={pageHeight ? { height: pageHeight } : undefined}
-      className={`${pageHeight ? '' : 'min-h-full '}bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs overflow-hidden`}
+      className={`${pageHeight ? '' : 'min-h-full '}bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs overflow-hidden max-md:!h-auto max-md:min-h-full max-md:overflow-visible`}
     >
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1 min-h-0">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1 min-h-0">
+        {/* Phone (below md): Back + title, Shift | Date, Agents, Search, K / Profit + Excel — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white">
+          <div className="col-span-2 flex items-center gap-2 md:contents">
           <button type="button" onClick={() => onNavigate && onNavigate('dashboard')} className="p-1 text-slate-800 hover:bg-slate-100 rounded">
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Daily Report</span>
+          <span className="font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-1">Daily Report</span>
+          {data && <span className="md:hidden ml-auto font-mono font-semibold text-[11px] text-slate-500">{visibleRows.length} part{visibleRows.length === 1 ? 'y' : 'ies'}</span>}
+          </div>
 
           <select
             id="daily-shift"
@@ -286,35 +290,37 @@ export const DailyReportPage: React.FC<DailyReportPageProps> = ({ shifts = [], o
             value={shiftId}
             onChange={(e) => handleShiftChange(e.target.value)}
             onKeyDown={enterTo('daily-date-dd')}
-            className="px-3 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer min-w-32 shadow-xs"
+            className="px-3 py-1 max-md:py-2 max-md:rounded-lg max-md:min-w-0 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer min-w-32 shadow-xs"
           >
             {availableShifts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
 
           {/* DD-MM-YYYY (was the browser's MM/DD/YYYY picker); still sends YYYY-MM-DD */}
+          <div className="md:contents min-w-0 max-md:[&>div]:py-2 max-md:[&>div]:justify-center max-md:[&>div]:rounded-lg">
           <DateDMYInput value={date} onChange={setDate} idPrefix="daily-date" separator="-" onEnterFromYear={() => focusById('daily-agent')} />
+          </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium">Agents</span>
+          <div className="col-span-2 flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5">
+            <span className="text-slate-600 font-semibold md:font-medium max-md:text-[11px]">Agents</span>
             <select
               id="daily-agent"
               value={agentId}
               onChange={(e) => setAgentId(e.target.value)}
               onKeyDown={enterTo('daily-search-btn')}
-              className="px-2.5 py-1 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-[#fde68a] cursor-pointer"
+              className="px-2.5 py-1 max-md:py-2 max-md:rounded-lg bg-white border border-slate-300 rounded text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-[#fde68a] cursor-pointer"
             >
               <option value="">-- ALL --</option>
               {agents.map(a => <option key={a.id} value={a.id}>{a.agentName}</option>)}
             </select>
           </div>
 
-          <button id="daily-search-btn" type="submit" disabled={loading} className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+          <button id="daily-search-btn" type="submit" disabled={loading} className="max-md:col-span-2 max-md:py-2.5 max-md:rounded-xl max-md:text-[12.5px] max-md:justify-center px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
             Search
             {/* Spinner while the report loads, as on live */}
             {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
           </button>
 
-          <div className="ml-auto flex items-center gap-2.5">
+          <div className="max-md:col-span-2 md:ml-auto flex items-center gap-2.5">
             {data && (
               <>
                 <span className="px-2.5 py-1 bg-slate-100 border border-slate-300 rounded text-xs font-bold text-slate-700">
@@ -325,13 +331,81 @@ export const DailyReportPage: React.FC<DailyReportPageProps> = ({ shifts = [], o
                 </span>
               </>
             )}
-            <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+            <button type="button" onClick={handleExportExcel} className="max-md:ml-auto max-md:py-2 max-md:rounded-xl max-md:px-5 px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
               Excel
             </button>
           </div>
         </form>
 
-        <div className="overflow-auto flex-1 min-h-0">
+        {/* Phone: Master Total bar, then a card per party (Verify, party → jantri / Hissa cuts, sale
+            figures, Hissa, Debit / Credit) */}
+        <div className="md:hidden bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !data ? (
+            <div className="py-10 text-center text-slate-400 font-medium">Choose the shift and date, then Search.</div>
+          ) : data.rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No records found for this filter.</div>
+          ) : visibleRows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No {verifyFilter === 'VERIFIED' ? 'verified' : 'un-verified'} party.</div>
+          ) : (<>
+            {visibleTotal && (
+              <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 grid grid-cols-3 gap-2 text-[10.5px]">
+                <div><div className="text-white/60">Master Total ({visibleRows.length})</div><div className="font-mono font-extrabold text-[13px]">{fmt(visibleTotal.totalSale)}</div></div>
+                <div><div className="text-white/60">Hissa</div><div className="font-mono font-extrabold text-[13px]">{fmt(visibleTotal.hissa)}</div></div>
+                <div className="text-right"><div className="text-white/60">Dr / Cr</div><div className="font-mono font-bold">{fmt(visibleTotal.debit)} / {fmt(visibleTotal.credit)}</div></div>
+              </div>
+            )}
+            {visibleRows.map((r, idx) => {
+              const v = verifiedById.get(r.partyId);
+              return (
+                <div key={`m-${r.partyId}-${idx}`} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                  <div className="flex items-start gap-2">
+                    <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">
+                        {r.hissaCuts && r.hissaCuts.length > 0 && !r.totalSale ? (
+                          <button type="button" onClick={() => setCutsRow(r)} className="font-extrabold uppercase text-[#1662c6] underline text-left">{r.partyName}</button>
+                        ) : r.partyId ? (
+                          <button type="button" onClick={() => setPartyJantri({ partyId: r.partyId, partyName: r.partyName })} className="font-extrabold uppercase text-[#1662c6] underline text-left">{r.partyName}</button>
+                        ) : r.partyName}
+                      </div>
+                      <div className="text-[10.5px] text-slate-500 font-semibold uppercase">{r.agentName} · Cap {fmt(r.cap)} · Rate {r.rate} · S-Hissa {r.sHissa}</div>
+                    </div>
+                    {r.partyId ? (
+                      <button type="button" onClick={() => handleVerifyClick(r)} disabled={verifyBusy === r.partyId}
+                        title={v ? `Verified by ${v.verifiedBy} — ${new Date(v.verifiedAt).toLocaleString('en-IN')}` : 'Mark this party as verified'}
+                        className={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-bold disabled:opacity-60 ${v ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fef3c7] text-[#a16207]'}`}>
+                        {v ? 'Verified' : 'Verify'}
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                    {([['Total Sale', r.totalSale, 'font-bold text-slate-900'], ['D-Sale', r.dSale, ''], ['A-Sale', r.aSale, ''],
+                       ['Comm', r.comm, 'text-rose-700'], ['O-Dara', r.oDara, ''], ['O-Akhar', r.oAkhar, ''], ['TPC', r.tpc, 'text-slate-500']] as const).map(([k, val, cls]) => (
+                      <div key={k} className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                        <div className="text-[9.5px] text-slate-500">{k}</div>
+                        <div className={`font-mono text-[11.5px] text-slate-700 ${cls}`}>{fmt(val)}</div>
+                      </div>
+                    ))}
+                    <div className={`rounded-lg px-2 py-1.5 min-w-0 col-span-2 ${r.hissa >= 0 ? 'bg-[#dcfce7]' : 'bg-[#fee2e2]'}`}>
+                      <div className="text-[9.5px] text-slate-500">Hissa</div>
+                      <div className={`font-mono font-extrabold text-[13px] ${r.hissa >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>{fmt(r.hissa)}</div>
+                    </div>
+                  </div>
+                  {(r.debit > 0 || r.credit > 0) && (
+                    <div className="flex items-center justify-end gap-2 mt-2.5 pt-2.5 border-t border-slate-200/80 text-[11px]">
+                      {r.debit > 0 && <span className="px-2 py-0.5 rounded-full bg-[#fee2e2] text-[#b91c1c] font-bold">Debit {fmt(r.debit)}</span>}
+                      {r.credit > 0 && <span className="px-2 py-0.5 rounded-full bg-[#dcfce7] text-[#15803d] font-bold">Credit {fmt(r.credit)}</span>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1 min-h-0">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap sticky top-0 z-10">
@@ -456,7 +530,7 @@ export const DailyReportPage: React.FC<DailyReportPageProps> = ({ shifts = [], o
           id="daily-verify-filter"
           value={verifyFilter}
           onChange={(e) => setVerifyFilter(e.target.value as VerifyFilter)}
-          className="px-3 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:border-blue-500 cursor-pointer min-w-32 shadow-xs"
+          className="max-md:w-full max-md:py-2 max-md:rounded-lg px-3 py-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:border-blue-500 cursor-pointer min-w-32 shadow-xs"
         >
           <option value="ALL">ALL</option>
           <option value="UNVERIFIED">UN-VERIFIED</option>

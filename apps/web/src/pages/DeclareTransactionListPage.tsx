@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useLayoutEffect } from 're
 import { ShiftDto, UserSession } from '@pb/types';
 import { apiRequest } from '../api/client.js';
 import { displayNumber } from '../utils/entryDisplay.js';
-import { X, Search as SearchIcon, Eye, Copy, Trash2, Plus, Edit } from 'lucide-react';
+import { X, Search as SearchIcon, Eye, Copy, Trash2, Plus, Edit, PlusCircle, CheckCircle2, LayoutGrid } from 'lucide-react';
 import { TransactionItem } from './TransactionListPage.js';
 import { JantriViewModal } from '../components/JantriViewModal.js';
 import { CopyTransactionsModal } from '../components/CopyTransactionsModal.js';
@@ -453,6 +453,16 @@ export const DeclareTransactionListPage: React.FC<DeclareTransactionListPageProp
   // negative for the books, but the list shows and totals it as the operator entered it — 51850, not
   // -51850. Display only; the stored amount is unchanged.
   const totalSum = visibleList.reduce((acc, curr) => acc + Math.abs(curr.totalAmount || 0), 0);
+  // Phone (below 768 px): stacked filters, a card per slip and a tools card — same handlers;
+  // the desktop layout is unchanged
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const on = () => setIsPhone(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   // Full-screen list: the page is exactly as tall as the room left under the header (measured, so
   // a taller / shorter header never pushes it past the screen) — the list then fills it all
   const pageRef = useRef<HTMLDivElement>(null);
@@ -473,20 +483,32 @@ export const DeclareTransactionListPage: React.FC<DeclareTransactionListPageProp
   return (
     <div
       ref={pageRef}
-      style={pageHeight ? { height: pageHeight, maxHeight: pageHeight } : undefined}
-      className="h-[calc(100vh-82px)] max-h-[calc(100vh-82px)] min-h-[520px] bg-[#eaedf2] p-2 sm:p-2.5 flex flex-col justify-between text-slate-800 select-none font-sans text-xs overflow-hidden"
+      style={pageHeight && !isPhone ? { height: pageHeight, maxHeight: pageHeight } : undefined}
+      className={isPhone
+        ? 'min-h-full bg-[#eef1f6] flex flex-col text-slate-800 select-none font-sans text-xs'
+        : 'h-[calc(100vh-82px)] max-h-[calc(100vh-82px)] min-h-[520px] bg-[#eaedf2] p-2 sm:p-2.5 flex flex-col justify-between text-slate-800 select-none font-sans text-xs overflow-hidden'}
     >
       {/* Outer Card matching pbmax1.com Screenshot 3 */}
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1 min-h-0">
-        {/* Subheader Filter Bar matching Screenshot 3 */}
-        <form onSubmit={handleSearchSubmit} className="p-2 sm:p-2.5 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white flex-shrink-0">
-          <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">
+      <div className={isPhone ? 'flex flex-col' : 'bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1 min-h-0'}>
+        {/* Subheader Filter Bar matching Screenshot 3 (phone: a card — title + Active pill, Shift | Date,
+            Search Party, Search (F5), Staff | Status, Add (F2) | Jantri (F3); same fields and ids) */}
+        <form onSubmit={handleSearchSubmit} className={isPhone
+          ? 'm-2 mb-0 p-3 grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm [&_select]:!py-2 [&_select]:!rounded-lg'
+          : 'p-2 sm:p-2.5 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white flex-shrink-0'}>
+          <span className={isPhone ? 'col-span-2 flex items-center gap-2 font-extrabold text-[17px] text-[#152847] tracking-tight' : 'font-bold text-sm text-slate-900 tracking-tight mr-1'}>
             Declare Transactions
+            {isPhone && (
+              <button type="button" title="Tap: show Active / Deleted slips"
+                onClick={() => { setListMode(listMode === 'ACTIVE' ? 'DELETED' : 'ACTIVE'); setSelectedTx(null); }}
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-normal ${listMode === 'ACTIVE' ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>
+                {listMode === 'ACTIVE' ? 'Active' : 'Deleted'}
+              </button>
+            )}
           </span>
 
           {/* Shift dropdown with soft yellow background matching Screenshot 3 */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-xs">Shift</span>
+          <div className={isPhone ? 'flex flex-col gap-1 min-w-0' : 'flex items-center gap-1.5'}>
+            <span className={isPhone ? 'text-slate-600 font-semibold text-[11px]' : 'text-slate-600 font-medium text-xs'}>Shift</span>
             <select
               id="decl-shift"
               value={selectedShiftId}
@@ -498,7 +520,7 @@ export const DeclareTransactionListPage: React.FC<DeclareTransactionListPageProp
                   focusField('decl-date-dd');
                 }
               }}
-              className="px-2.5 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer min-w-36 shadow-xs"
+              className={`px-2.5 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer shadow-xs ${isPhone ? 'w-full min-w-0' : 'min-w-36'}`}
             >
               <option value="">-- CHOOSE --</option>
               {availableShifts.map((s: ShiftDto) => (
@@ -508,7 +530,9 @@ export const DeclareTransactionListPage: React.FC<DeclareTransactionListPageProp
           </div>
 
           {/* Date — a real filter now, not a label */}
-          <div className="flex items-center gap-1 px-2 py-1 bg-white border border-slate-300 rounded text-xs tracking-wider">
+          <div className={isPhone
+            ? 'self-end flex items-center justify-center gap-1 px-2 py-2 bg-[#f1f4fa] border border-slate-200 rounded-lg text-xs tracking-wider'
+            : 'flex items-center gap-1 px-2 py-1 bg-white border border-slate-300 rounded text-xs tracking-wider'}>
             <input
               id="decl-date-dd"
               type="text"
@@ -544,7 +568,8 @@ export const DeclareTransactionListPage: React.FC<DeclareTransactionListPageProp
           </div>
 
           {/* Search Party Input */}
-          <div className="relative">
+          <div className={isPhone ? 'relative col-span-2' : 'relative'}>
+            {isPhone && <SearchIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />}
             <input
               id="decl-search-party"
               type="text"
@@ -557,14 +582,18 @@ export const DeclareTransactionListPage: React.FC<DeclareTransactionListPageProp
                 }
               }}
               placeholder="SEARCH PARTY..."
-              className="w-36 sm:w-44 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs text-slate-900 focus:outline-none focus:border-blue-500 uppercase placeholder:text-slate-400 font-semibold"
+              className={isPhone
+                ? 'w-full pl-9 pr-3 py-2.5 bg-[#f1f4fa] border border-slate-200 rounded-xl text-[12.5px] text-slate-900 focus:outline-none focus:border-blue-500 uppercase placeholder:text-slate-400 font-semibold'
+                : 'w-36 sm:w-44 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs text-slate-900 focus:outline-none focus:border-blue-500 uppercase placeholder:text-slate-400 font-semibold'}
             />
           </div>
 
           {/* Search (F5) Teal Button */}
           <button
             type="submit"
-            className="px-4 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors cursor-pointer"
+            className={isPhone
+              ? 'col-span-2 py-2.5 bg-[#00897b] active:bg-[#00695c] text-white font-bold text-[12.5px] rounded-xl shadow-xs'
+              : 'px-4 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors cursor-pointer'}
           >
             Search (F5)
           </button>
@@ -614,10 +643,108 @@ export const DeclareTransactionListPage: React.FC<DeclareTransactionListPageProp
             <option value="ACTIVE">ACTIVE</option>
             <option value="VOIDED">VOIDED</option>
           </select>
+          {isPhone && (
+            <>
+              <button type="button" id="decl-add-btn" onClick={openAdd}
+                className="py-2.5 rounded-xl bg-gradient-to-b from-[#1f6fd6] to-[#1352ad] text-white font-bold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm">
+                <PlusCircle className="w-4 h-4" /> Add (F2)
+              </button>
+              <button type="button" onClick={() => (selectedShiftId ? setShowJantriModal(true) : shiftNotChosenToast())}
+                className="py-2.5 rounded-xl bg-[#dbe6fb] active:bg-[#c7d7f5] text-[#1e3a8a] font-bold text-[12.5px] flex items-center justify-center gap-1.5">
+                <LayoutGrid className="w-4 h-4" /> Jantri (F3)
+              </button>
+            </>
+          )}
         </form>
 
+        {/* Phone: summary bar, a card per slip (tap = select; View = its numbers in Jantri View),
+            then the other tools */}
+        {isPhone && (
+          <div className="p-2 flex flex-col gap-2">
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-[11.5px] font-semibold">Entries: <span className="font-mono font-bold">{visibleList.length}</span></span>
+              <span className="text-[11.5px] font-semibold">Total Amount: <span className="font-mono font-extrabold text-[15px] ml-1">{totalSum.toLocaleString('en-IN')}</span></span>
+            </div>
+            {loading ? (
+              <div className="py-12 text-center text-slate-400 font-medium">Loading declared transactions...</div>
+            ) : visibleList.length === 0 ? (
+              <div className="py-12 px-4 text-center text-slate-400 font-medium">
+                {!selectedShiftId
+                  ? 'Choose a shift to view its declared transactions.'
+                  : !isSelectedShiftDeclared
+                  ? `Result for "${selectedShift?.name || 'this shift'}" has not been declared yet.`
+                  : 'No transactions found for this shift.'}
+              </div>
+            ) : visibleList.map((tx, idx) => {
+              const isSelected = selectedTx?.id === tx.id;
+              const voided = (tx as { status?: string }).status === 'VOIDED';
+              return (
+                <div key={tx.id} onClick={() => setSelectedTx(tx)}
+                  className={`rounded-2xl border shadow-sm p-3 cursor-pointer ${
+                    voided ? 'bg-[#fff1f2] border-[#fecdd3]' : isSelected ? 'bg-[#f5f8ff] border-[#93c5fd]' : 'bg-white border-slate-200'}`}>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-[18px] h-[18px] text-white fill-[#1e4fa3] shrink-0" />
+                    <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                    <div className="flex-1 min-w-0 font-extrabold text-[14px] text-slate-900 uppercase tracking-tight leading-tight">{tx.partyName}</div>
+                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#dbe6fb] text-[#1e3a8a] text-[10.5px] font-bold">U/J: {tx.ujType || 'U'}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                    <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">Rate</div>
+                      <div className="font-mono text-[10.5px] text-slate-800 break-all leading-tight">{tx.rateStr || '90/10 -9/10'}</div>
+                    </div>
+                    <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">Amount</div>
+                      <div className="font-mono font-extrabold text-[13px] text-[#1e3a8a]">{Math.abs(tx.totalAmount).toLocaleString('en-IN')}</div>
+                    </div>
+                    <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">Added</div>
+                      <div className="font-mono text-[10px] text-slate-800 leading-tight">{formatDateTimePb(tx.createdAt)}</div>
+                      <div className="text-[9px] font-bold text-slate-500 uppercase truncate">{tx.addedBy || 'B08'}</div>
+                    </div>
+                  </div>
+                  <div className={`mt-2 font-mono text-[10.5px] ${voided ? 'text-red-600' : 'text-slate-600'}`}>
+                    Updated: <span className="font-bold uppercase">{tx.updatedBy || tx.addedBy || 'B08'}</span> · {formatDateTimePb(tx.updatedAt || tx.createdAt)}
+                  </div>
+                  <div className="mt-2.5 pt-2.5 border-t border-slate-200/80">
+                    {voided ? (
+                      <div className="text-right text-[11px] font-semibold text-red-600">(Deleted)</div>
+                    ) : (
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <button type="button" onClick={(e) => { e.stopPropagation(); setCopyTx(tx); }}
+                          className="py-1.5 rounded-lg bg-[#dbe6fb] active:bg-[#c7d7f5] text-[#1e3a8a] text-[11px] font-bold">Copy</button>
+                        <button type="button" onClick={(e) => { e.stopPropagation(); setSelectedTx(tx); setShowJantriModal(true); }}
+                          className="py-1.5 rounded-lg bg-[#1e3a8a] active:bg-[#172f70] text-white text-[11px] font-bold">View</button>
+                        <button type="button" onClick={(e) => { e.stopPropagation(); window.open(`/declare_transaction_edit/${tx.shiftId}/${tx.id}`, '_blank'); }}
+                          className="py-1.5 rounded-lg bg-[#eef0f4] active:bg-[#e2e6ec] text-slate-800 text-[11px] font-bold">Edit</button>
+                        <button type="button" onClick={(e) => { e.stopPropagation(); handleDeleteSlip(tx); }}
+                          className="py-1.5 rounded-lg bg-[#fee2e2] active:bg-[#fecaca] text-[#b91c1c] text-[11px] font-bold">Delete</button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Quick Jantri & Tools (the desktop bottom bar's other buttons) */}
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-3">
+              <div className="text-[10.5px] font-bold text-slate-600 tracking-wide mb-2">QUICK JANTRI &amp; TOOLS</div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => (selectedShiftId ? setShowKwadaModal(true) : shiftNotChosenToast())}
+                  className="px-3 py-2 rounded-lg bg-[#d1fae5] active:bg-[#a7f3d0] text-[#065f46] text-[11.5px] font-bold">Kwada Trans</button>
+                <button type="button" onClick={() => (selectedShiftId ? setShowAbsPartyModal(true) : shiftNotChosenToast())}
+                  className="px-3 py-2 rounded-lg bg-[#d1fae5] active:bg-[#a7f3d0] text-[#065f46] text-[11.5px] font-bold">Abs Party</button>
+                <button type="button" onClick={() => (selectedShiftId ? setShowHPLModal(true) : shiftNotChosenToast())}
+                  className="px-3 py-2 rounded-lg bg-[#dbe6fb] active:bg-[#c7d7f5] text-[#1e3a8a] text-[11.5px] font-bold">HPL-Jantri</button>
+                <button type="button" onClick={() => (selectedShiftId ? setShowMainJantri(true) : shiftNotChosenToast())}
+                  className="px-3 py-2 rounded-lg bg-[#dbe6fb] active:bg-[#c7d7f5] text-[#1e3a8a] text-[11.5px] font-bold">Main Jantri (F7)</button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Dual-Pane Section: Left 9-Column Table, Right Party Numbers Panel */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden border-b border-slate-300">
+        <div className={`${isPhone ? 'hidden' : 'flex'} flex-1 min-h-0 flex-col lg:flex-row overflow-hidden border-b border-slate-300`}>
           {/* LEFT: Main 9-Column Table Container with Vertical Scrollbar */}
           <div className="flex-1 min-h-0 overflow-y-scroll overflow-x-auto border-r border-slate-300 relative pbmax-table-scrollbar">
             <table className="w-full text-left text-xs border-separate border-spacing-0">
@@ -805,7 +932,8 @@ export const DeclareTransactionListPage: React.FC<DeclareTransactionListPageProp
           </div>
         </div>
 
-        {/* Bottom Action Bar matching Screenshot 3 */}
+        {/* Bottom Action Bar matching Screenshot 3 (on phone these sit in the header and tools cards) */}
+        {!isPhone && (
         <div className="p-2 sm:p-2.5 bg-[#eaedf2] flex flex-wrap items-center justify-between gap-2 border-t border-slate-300 flex-shrink-0">
           {/* Left Buttons */}
           <div className="flex items-center gap-2">
@@ -866,6 +994,7 @@ export const DeclareTransactionListPage: React.FC<DeclareTransactionListPageProp
             </select>
           </div>
         </div>
+        )}
       </div>
 
       {/* View Slip Modal */}

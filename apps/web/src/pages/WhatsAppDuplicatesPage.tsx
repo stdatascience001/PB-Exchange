@@ -135,26 +135,35 @@ export const WhatsAppDuplicatesPage: React.FC = () => {
   const compare = rows.find(r => r.id === compareId) || null;
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col text-slate-800 font-sans text-xs">
-      <div className="bg-white border border-slate-300 rounded-md shadow-xs px-3 py-2 mb-2.5 flex flex-wrap items-center gap-2">
-        <span className="font-bold text-sm text-slate-900 mr-2">WhatsApp Duplicate Entries</span>
-        <label className="text-slate-600">Date</label>
-        <input type="date" value={date} onChange={e => setDate(e.target.value)} className="px-2 py-1 border border-slate-300 rounded text-xs" />
-        {date && <button type="button" onClick={() => setDate('')} className="text-[11px] text-slate-500 underline">All dates</button>}
-        <label className="text-slate-600 ml-1">Status</label>
-        <select value={status} onChange={e => setStatus(e.target.value)} className="px-2 py-1 border border-slate-300 rounded text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col text-slate-800 font-sans text-xs">
+      {/* Phone (below md): a filter card — title, Date | Status, Search box + Search, summary pills —
+          same fields and handlers */}
+      <div className="bg-white border border-slate-300 rounded-xl md:rounded-md shadow-xs p-3 md:px-3 md:py-2 mb-2 md:mb-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2">
+        <span className="col-span-2 font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 md:mr-2">WhatsApp Duplicate Entries</span>
+        <div className="flex flex-col md:contents gap-1 min-w-0">
+          <span className="flex items-center justify-between md:contents">
+            <label className="text-slate-600 text-[11px] md:text-xs font-semibold md:font-normal">Date</label>
+            {date && <button type="button" onClick={() => setDate('')} className="md:hidden text-[11px] text-slate-500 underline">All dates</button>}
+          </span>
+          <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full md:w-auto px-2 py-2 md:py-1 border border-slate-300 rounded-lg md:rounded text-xs" />
+          {date && <button type="button" onClick={() => setDate('')} className="hidden md:inline text-[11px] text-slate-500 underline">All dates</button>}
+        </div>
+        <div className="flex flex-col md:contents gap-1 min-w-0">
+          <label className="text-slate-600 text-[11px] md:text-xs font-semibold md:font-normal md:ml-1">Status</label>
+        <select value={status} onChange={e => setStatus(e.target.value)} className="w-full md:w-auto px-2 py-2 md:py-1 border border-slate-300 rounded-lg md:rounded text-xs">
           <option value="">ALL</option>
           <option value="DUPLICATE">NEW DUPLICATE</option>
           <option value="CONFIRMED">CONFIRMED DUPLICATE</option>
           <option value="CONVERTED">SENT FOR APPROVAL</option>
         </select>
+        </div>
         <input value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="SEARCH PARTY / NAME / PHONE..."
           onKeyDown={e => { if (e.key === 'Enter') { if (searchInput !== search) setSearch(searchInput); else load(); } }}
-          className="px-2 py-1 border border-slate-300 rounded text-xs w-full sm:w-52" />
+          className="col-span-2 px-3 md:px-2 py-2.5 md:py-1 bg-[#f1f4fa] md:bg-white border border-slate-300 rounded-xl md:rounded text-[12.5px] md:text-xs w-full md:w-52" />
         <button type="button" onClick={() => { if (searchInput !== search) setSearch(searchInput); else load(); }}
-          className="px-3 py-1 bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold rounded">Search</button>
+          className="col-span-2 md:col-auto px-3 py-2.5 md:py-1 bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded">Search</button>
         {summary && (
-          <div className="sm:ml-auto flex flex-wrap gap-1.5 font-bold">
+          <div className="col-span-2 md:ml-auto flex flex-wrap gap-1.5 font-bold">
             <span className="px-2 py-1 rounded bg-orange-100 text-orange-800">New {summary.new}</span>
             <span className="px-2 py-1 rounded bg-slate-100 text-slate-700">Confirmed {summary.confirmed}</span>
             <span className="px-2 py-1 rounded bg-blue-100 text-blue-800">Sent for approval {summary.converted}</span>
@@ -162,7 +171,78 @@ export const WhatsAppDuplicatesPage: React.FC = () => {
         )}
       </div>
 
-      <div className="bg-white border border-slate-300 rounded-md shadow-xs overflow-hidden">
+      {/* Phone: a card per duplicate — party + sender, received time, status, amount, message,
+          numbers, shift, original entry, review notes, Compare / Confirm / Send for approval */}
+      <div className="md:hidden flex flex-col gap-2">
+        {loading && rows.length === 0 ? (
+          <div className="py-12 text-center text-slate-400">Loading...</div>
+        ) : rows.length === 0 ? (
+          <div className="py-12 text-center text-slate-400">No duplicate WhatsApp entries.</div>
+        ) : rows.map((r, i) => (
+          <div key={r.id} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+            <div className="flex items-start gap-2">
+              <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{i + 1}</span>
+              <div className="flex-1 min-w-0">
+                <div className="font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.partyName}</div>
+                <div className="font-mono text-[10.5px] text-slate-500">{fmtTime(r.receivedAt)}</div>
+              </div>
+              <div className="text-right shrink-0">
+                <span className={`inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap ${STATUS[r.status].cls}`}>{STATUS[r.status].text}</span>
+                <div className="font-mono font-extrabold text-[15px] text-slate-900 mt-0.5">₹{fmtAmt(r.totalAmount)}</div>
+              </div>
+            </div>
+            <div className="mt-2 text-[10.5px] text-slate-600 break-words">
+              <span className="inline-block px-1.5 py-px mr-1 rounded bg-[#dcfce7] text-[#0f6b4f] border border-[#bbf7d0] font-bold">WhatsApp</span>
+              {r.senderName}{r.phone ? ` · +${r.phone}` : ''}{r.groupName ? ` · ${r.groupName}` : ''}
+            </div>
+            {r.message && (
+              <div className="mt-2 rounded-lg px-2 py-1.5 bg-[#f1f4fa] text-[11.5px] text-slate-800 whitespace-pre-wrap break-words line-clamp-4">{r.message}</div>
+            )}
+            <div className="mt-2"><Entries list={r.entries} /></div>
+            <div className="grid grid-cols-2 gap-1.5 mt-2.5">
+              <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                <div className="text-[9.5px] text-slate-500">Shift · Date</div>
+                <div className="font-bold text-slate-900 uppercase text-[11px] truncate">{r.shiftName}</div>
+                <div className="font-mono text-slate-500 text-[10px]">{fmtDate(r.businessDate)}</div>
+              </div>
+              <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                <div className="text-[9.5px] text-slate-500">Original Entry</div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="font-mono font-bold text-[11px]">#{r.original.batchId}</span>
+                  {r.original.status && (
+                    <span className={`inline-block px-1.5 py-px rounded border text-[9.5px] font-bold ${ENTRY_STATUS[r.original.status] || ''}`}>{r.original.status}</span>
+                  )}
+                </div>
+                {r.original.slipNumber && <div className="font-mono text-[10px] text-slate-500">{r.original.slipNumber}</div>}
+                <div className="font-mono text-[10px] text-slate-500">{fmtTime(r.original.receivedAt)}</div>
+              </div>
+            </div>
+            {((r.status === 'CONVERTED' && r.convertedStatus) || r.reviewedBy || r.reviewNote) && (
+              <div className="mt-2 flex flex-col gap-0.5 text-[10.5px]">
+                {r.status === 'CONVERTED' && r.convertedStatus && (
+                  <div className="text-slate-600">Entry #{r.convertedBatchId}: <b>{r.convertedStatus}</b>{r.convertedSlip ? ` · ${r.convertedSlip}` : ''}</div>
+                )}
+                {r.reviewedBy && <div><b className="text-[#dc2626]">{r.reviewedBy}</b> · {fmtTime(r.reviewedAt)}</div>}
+                {r.reviewNote && <div className="italic text-slate-500">{r.reviewNote}</div>}
+              </div>
+            )}
+            <div className={`grid ${r.status === 'DUPLICATE' ? 'grid-cols-3' : 'grid-cols-1'} gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80`}>
+              <button type="button" onClick={() => setCompareId(r.id)}
+                className="py-2 rounded-lg bg-[#2563eb] active:bg-[#1d4ed8] text-white text-[11px] font-bold">Compare</button>
+              {r.status === 'DUPLICATE' && (
+                <>
+                  <button type="button" onClick={() => { setActing({ row: r, action: 'confirm' }); setNote(''); }}
+                    className="py-2 rounded-lg bg-slate-600 active:bg-slate-700 text-white text-[11px] font-bold leading-tight">Confirm duplicate</button>
+                  <button type="button" onClick={() => { setActing({ row: r, action: 'convert' }); setNote(''); }}
+                    className="py-2 rounded-lg bg-[#059669] active:bg-[#047857] text-white text-[11px] font-bold leading-tight">Send for approval</button>
+                </>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden md:block bg-white border border-slate-300 rounded-md shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>

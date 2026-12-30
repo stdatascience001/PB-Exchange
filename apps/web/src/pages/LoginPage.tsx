@@ -72,7 +72,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const formattedQuestion = captcha?.question || '...';
 
   return (
-    <div className="min-h-screen w-full flex flex-col md:flex-row bg-[#1e3b6e]">
+    <div className="min-h-screen w-full flex flex-col md:flex-row bg-[#1e3b6e] pt-[env(safe-area-inset-top)]">
       {/* Left Half: Clean White Background with PB Exchange Brand & Illustration */}
       <div className="w-full md:w-1/2 bg-white flex flex-col justify-between items-center py-10 px-8 min-h-[460px] md:min-h-screen">
         {/* Top Header */}

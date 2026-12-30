@@ -103,27 +103,80 @@ export const ProfitLossReportPage: React.FC = () => {
   const fmt = (n: number) => String(Math.round(n || 0));
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">{PAGE_TITLE}</span>
-            <span className="text-slate-600 font-medium">From</span>
+        {/* Phone (below md): title, From | To (labels above), Search, Excel — same fields and ids */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="col-span-2 grid grid-cols-2 gap-x-2.5 gap-y-1 md:flex md:flex-wrap md:items-center md:gap-2.5 [&>div]:justify-center md:[&>div]:justify-start [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="col-span-2 font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2 mb-1.5 md:mb-0">{PAGE_TITLE}</span>
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs max-md:row-start-2 max-md:col-start-1">From</span>
             <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="pl-fromDate" separator="-" onEnterFromYear={() => focusById('pl-toDate-dd')} />
-            <span className="text-slate-600 font-medium">To</span>
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs max-md:row-start-2 max-md:col-start-2">To</span>
             <DateDMYInput value={toDate} onChange={setToDate} idPrefix="pl-toDate" separator="-" onEnterFromYear={() => focusById('pl-search-btn')} />
-            <button id="pl-search-btn" type="submit" disabled={loading} className="px-5 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+            <button id="pl-search-btn" type="submit" disabled={loading} className="col-span-2 mt-1.5 md:mt-0 px-5 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
               Search
               {/* Spinner while the report loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-x-auto flex-1">
+        {/* Phone: totals bar, then a card per shift (Total / Dara / Akhar Sale, Comm, Dara / Akhar Open,
+            TPC, Hissa, Closing) */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-10 text-center text-slate-400 font-medium">Pick the dates and tap Search.</div>
+          ) : !data || data.rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No declared shifts found for this filter.</div>
+          ) : (<>
+            {data.masterTotal && (
+              <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 grid grid-cols-3 gap-2 text-[11px]">
+                <div><div className="text-white/60 text-[9.5px]">Shifts</div><div className="font-mono font-bold">{data.masterTotal.shiftCount}</div></div>
+                <div><div className="text-white/60 text-[9.5px]">Total Sale</div><div className="font-mono font-bold">{fmt(data.masterTotal.totalSale)}</div></div>
+                <div className="text-right"><div className="text-white/60 text-[9.5px]">Closing</div><div className="font-mono font-extrabold text-[14px]">{fmt(data.masterTotal.closing)}</div></div>
+                <div><div className="text-white/60 text-[9.5px]">Comm</div><div className="font-mono font-bold">{fmt(data.masterTotal.comm)}</div></div>
+                <div><div className="text-white/60 text-[9.5px]">TPC</div><div className="font-mono font-bold">{fmt(data.masterTotal.tpc)}</div></div>
+                <div className="text-right"><div className="text-white/60 text-[9.5px]">Hissa</div><div className="font-mono font-bold">{fmt(data.masterTotal.hissa)}</div></div>
+              </div>
+            )}
+            {data.rows.map((r, idx) => (
+              <div key={r.shiftId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0 font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight">{r.shiftName} <span className="font-mono text-[11px] text-slate-500">{`{ ${r.shiftCode} }`}</span></div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[9.5px] text-slate-500">Closing</div>
+                    <span className={`inline-block px-2 py-0.5 rounded-full font-mono font-extrabold text-[12.5px] ${r.closing >= 0 ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fee2e2] text-[#b91c1c]'}`}>{fmt(r.closing)}</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                  {([
+                    ['Total Sale', r.totalSale, 'text-slate-900 font-bold'],
+                    ['Dara Sale', r.dSale, 'text-slate-900'],
+                    ['Akhar Sale', r.aSale, 'text-slate-900'],
+                    ['Comm', r.comm, 'text-rose-700'],
+                    ['Dara Open', r.oDara, 'text-slate-900'],
+                    ['Akhar Open', r.oAkhar, 'text-slate-900'],
+                    ['TPC', r.tpc, 'text-slate-900'],
+                    ['Hissa', r.hissa, r.hissa >= 0 ? 'text-emerald-800' : 'text-rose-700'],
+                  ] as const).map(([k, v, cls]) => (
+                    <div key={k} className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">{k}</div>
+                      <div className={`font-mono text-[12px] ${cls}`}>{fmt(v)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto flex-1">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

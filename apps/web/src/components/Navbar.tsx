@@ -360,7 +360,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     });
 
   return (
-    <header ref={navRef} className="bg-[#1b2b48] text-white select-none sticky top-0 z-50 shadow-md">
+    <header ref={navRef} className="bg-[#1b2b48] text-white select-none sticky top-0 z-50 shadow-md pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       {/* Top Header Row */}
       <div className="flex items-center justify-between gap-2 px-3 sm:px-5 py-2 sm:py-2.5 border-b border-[#253759]">
         <div className="flex items-center gap-2 min-w-0">
@@ -577,7 +577,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Phone / tablet menu: the same menus and items as the row above, as a list (tap a menu to
           open its items). Below lg only. */}
       {mobileOpen && (
-        <nav className="lg:hidden bg-[#1a2844] border-t border-[#253759] max-h-[calc(100dvh-3.5rem)] overflow-y-auto text-sm font-medium shadow-xl">
+        <nav className="lg:hidden bg-[#1a2844] border-t border-[#253759] max-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] overflow-y-auto text-sm font-medium shadow-xl">
           {visibleMenus.map((menu) => {
             if (!menu.items) {
               const isActive = currentPage === menu.id;

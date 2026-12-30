@@ -192,46 +192,110 @@ export const ProductivityReportPage: React.FC<ProductivityReportPageProps> = ({ 
   const totalTAmount = rows.reduce((s, r) => s + r.tAmount, 0);
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col justify-between text-slate-800 select-none font-sans text-xs">
       <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex flex-col flex-1">
-        <form onSubmit={handleSearch} className="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5">
+        {/* Phone (below md): Back + title, From | To, Shift | D-Min, Search, Excel in a grid; the
+            md:contents wrappers leave the desktop row exactly as before (same fields and ids) */}
+        <form onSubmit={handleSearch} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center justify-between gap-2.5 md:gap-3 border-b border-slate-200 bg-white">
+          <div className="col-span-2 grid grid-cols-2 gap-2.5 md:flex md:flex-wrap md:items-center">
+            <div className="col-span-2 flex items-center gap-2 md:contents">
             {onNavigate && (
               <button type="button" onClick={() => onNavigate('dashboard')} className="p-1 text-slate-800 hover:bg-slate-100 rounded">
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
-            <span className="font-bold text-sm text-slate-900 tracking-tight mr-2">Productivity Report</span>
-            <span className="text-slate-600 font-medium">From</span>
+            <span className="font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-2">Productivity Report</span>
+            {hasSearched && !loading && <span className="md:hidden ml-auto font-mono font-semibold text-[11px] text-slate-500">{rows.length} user{rows.length === 1 ? '' : 's'}</span>}
+            </div>
+            <div className="flex flex-col gap-1 min-w-0 md:contents [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">From</span>
             <DateDMYInput value={fromDate} onChange={setFromDate} idPrefix="prod-fromDate" separator="-" onEnterFromYear={() => focusById('prod-toDate-dd')} />
-            <span className="text-slate-600 font-medium">To</span>
+            </div>
+            <div className="flex flex-col gap-1 min-w-0 md:contents [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:justify-center md:[&>div]:justify-start [&>div]:rounded-lg md:[&>div]:rounded">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">To</span>
             <DateDMYInput value={toDate} onChange={setToDate} idPrefix="prod-toDate" separator="-" onEnterFromYear={() => focusById('prod-shift')} />
-            <span className="text-slate-600 font-medium">Shift</span>
+            </div>
+            <div className="flex flex-col gap-1 min-w-0 md:contents">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Shift</span>
             <select
               id="prod-shift"
               value={shiftId}
               onChange={(e) => setShiftId(e.target.value)}
               onKeyDown={enterTo('prod-dmin')}
-              className="px-3 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer min-w-32 shadow-xs"
+              className="w-full md:w-auto px-3 py-2 md:py-1 bg-[#fef08a] border border-amber-300 rounded-lg md:rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer min-w-0 md:min-w-32 shadow-xs"
             >
               <option value="">ALL</option>
               {/* only the Active shifts (Master → Shift: Active), as the other shift pickers */}
               {shifts.filter(s => s.isActive !== false).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-            <span className="text-slate-600 font-medium">D-Min</span>
-            <input id="prod-dmin" type="number" value={dMin} onChange={(e) => setDMin(e.target.value)} onKeyDown={enterTo('prod-search-btn')} placeholder="D-Min" className="w-20 px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fde68a]" />
-            <button id="prod-search-btn" type="submit" disabled={loading} className="px-10 py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-xs rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5">
+            </div>
+            <div className="flex flex-col gap-1 min-w-0 md:contents">
+            <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">D-Min</span>
+            <input id="prod-dmin" type="number" value={dMin} onChange={(e) => setDMin(e.target.value)} onKeyDown={enterTo('prod-search-btn')} placeholder="D-Min" className="w-full md:w-20 px-2 py-2 md:py-1 bg-white border border-slate-300 rounded-lg md:rounded text-xs font-semibold text-slate-800 focus:outline-none focus:bg-[#fde68a]" />
+            </div>
+            <button id="prod-search-btn" type="submit" disabled={loading} className="col-span-2 md:col-auto px-10 py-2.5 md:py-1 bg-[#00897b] hover:bg-[#00796b] active:bg-[#00695c] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5">
               Search
               {/* Spinner while the report loads, as on live */}
               {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
             </button>
           </div>
-          <button type="button" onClick={handleExportExcel} className="px-4 py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs rounded shadow-xs transition-colors">
+          <button type="button" onClick={handleExportExcel} className="col-span-2 md:col-auto px-4 py-2.5 md:py-1 bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs transition-colors">
             Excel
           </button>
         </form>
 
-        <div className="overflow-auto flex-1 max-h-[calc(100vh-190px)]">
+        {/* Phone: totals bar, then a card per user — the name opens the user's slips, as on desktop */}
+        <div className="md:hidden flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : !hasSearched ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Pick the dates and tap Search.</div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">No records found for this filter.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span className="text-[11.5px] font-semibold">Users: <span className="font-mono font-bold">{rows.length}</span></span>
+              <span className="text-[11.5px] font-semibold">T-Count: <span className="font-mono font-bold">{fmt(totalTCount)}</span></span>
+              <span className="text-[11.5px] font-semibold">T-Amount: <span className="font-mono font-extrabold text-[14px]">{fmt(totalTAmount)}</span></span>
+            </div>
+            {rows.map((r, idx) => (
+              <div key={r.staffId} className="rounded-xl border border-slate-200 bg-white shadow-sm p-3">
+                <div className="flex items-start gap-2">
+                  <span className="mt-px h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <button type="button" onClick={() => openDetail(r)} title="Show this user's slips"
+                      className="text-left font-extrabold text-[13.5px] text-[#1e3a8a] uppercase leading-tight underline decoration-dotted underline-offset-2">{r.name}</button>
+                    <div className="text-[10.5px] text-slate-500 uppercase">
+                      {r.username}{r.role ? ` · ${r.role}` : ''}
+                    </div>
+                    {r.mobile && <a href={`tel:${r.mobile}`} className="text-[10.5px] font-mono text-[#1e4fa3]">{r.mobile}</a>}
+                    {r.address && <div className="text-[10.5px] text-slate-500 uppercase break-words">{r.address}</div>}
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[9.5px] text-slate-500">T-Amount</div>
+                    <div className="font-mono font-extrabold text-[15px] text-slate-900">{fmt(r.tAmount)}</div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                  {([
+                    ['Free Count', String(r.freeCount ?? 0)],
+                    ['Free Time', hm(r.freeTime)],
+                    ['Time Taken', hm(r.timeTaken)],
+                    ['T-Time', hm(r.tTime)],
+                    ['T-Count', fmt(r.tCount)],
+                  ] as const).map(([k, v]) => (
+                    <div key={k} className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                      <div className="text-[9.5px] text-slate-500">{k}</div>
+                      <div className="font-mono font-bold text-[12px] text-slate-900">{v}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1 max-h-[calc(100vh-190px)]">
           <table className="w-auto min-w-[1080px] text-left text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
@@ -299,7 +363,47 @@ export const ProductivityReportPage: React.FC<ProductivityReportPageProps> = ({ 
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="overflow-auto flex-1">
+            {/* Phone: a card per slip (red when Free Time is over 20 minutes, as the table row) */}
+            <div className="md:hidden overflow-y-auto flex-1 bg-[#f4f6fa] p-2 flex flex-col gap-2">
+              {detailLoading ? (
+                <div className="py-10 text-center text-slate-400">Loading...</div>
+              ) : detail.length === 0 ? (
+                <div className="py-10 text-center text-slate-400">No slips found.</div>
+              ) : detail.map((d, i) => {
+                const alert = d.freeTime > FREE_TIME_ALERT_SEC;
+                return (
+                  <div key={d.transactionId} className={`rounded-xl border shadow-sm p-3 ${alert ? 'bg-[#ff0033] border-[#ff4d6d] text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
+                    <div className="flex items-start gap-2">
+                      <span className={`mt-px h-5 min-w-6 px-1.5 rounded-md text-[10px] font-bold font-mono flex items-center justify-center ${alert ? 'bg-white text-[#ff0033]' : 'bg-[#152847] text-white'}`}>{i + 1}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-extrabold text-[13px] uppercase leading-tight">{d.partyName}</div>
+                        <div className={`text-[10.5px] uppercase ${alert ? 'text-white/85' : 'text-slate-500'}`}>{d.shiftName}</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-mono font-extrabold text-[14px]">{fmt(d.tAmount)}</div>
+                        <div className={`text-[10px] ${alert ? 'text-white/85' : 'text-slate-500'}`}>{d.tCount} count</div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 mt-2 text-[10.5px]">
+                      {([
+                        ['Start', stamp(d.startAt)],
+                        ['End', stamp(d.endAt)],
+                        ['Time Taken', hms(d.timeTaken)],
+                        ['Free Time', hms(d.freeTime)],
+                        ['Update By', d.updatedBy],
+                        ['Update Date', stamp(d.updatedAt)],
+                      ] as const).map(([k, v]) => (
+                        <div key={k} className={`rounded-lg px-2 py-1 ${alert ? 'bg-white/15' : 'bg-[#f1f4fa]'}`}>
+                          <div className={`text-[9px] ${alert ? 'text-white/80' : 'text-slate-500'}`}>{k}</div>
+                          <div className="font-mono font-semibold uppercase">{v}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="hidden md:block overflow-auto flex-1">
               <table className="w-full text-xs border-separate border-spacing-0">
                 <thead className="sticky top-0 z-10">
                   <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">

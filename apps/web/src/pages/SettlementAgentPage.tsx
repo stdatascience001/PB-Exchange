@@ -283,18 +283,22 @@ export const SettlementAgentPage: React.FC<SettlementAgentPageProps> = ({ onNavi
   const td = 'py-2 px-3 font-semibold text-slate-700 border-r border-slate-200';
 
   return (
-    <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 p-2.5 flex flex-wrap items-center gap-2.5">
+    <div className="min-h-full bg-[#eaedf2] p-2 sm:p-3 flex flex-col gap-2.5 text-slate-800 select-none font-sans text-xs">
+      {/* Phone (below md): Back + title, Month | Year, Agent, Search, Settle Party in a grid — same fields and ids */}
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2.5">
+        <div className="col-span-2 flex items-center gap-2 md:contents">
         <button type="button" onClick={() => onNavigate && onNavigate('dashboard')} className="p-1 text-slate-800 hover:bg-slate-100 rounded">
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <span className="font-bold text-sm text-slate-900 tracking-tight mr-1">Settlement Agent</span>
+        <span className="font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 tracking-tight md:mr-1">Settlement Agent</span>
+        {filteredRows.length > 0 && <span className="md:hidden ml-auto font-mono font-semibold text-[11px] text-slate-500">{filteredRows.length} parties</span>}
+        </div>
 
-        <span className="font-bold text-sm text-slate-900">Month</span>
-        <select id="sagent-month" value={month} onChange={(e) => setMonth(e.target.value)} onKeyDown={enterTo('sagent-year')} className="px-2 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400">
+        <span className="col-span-2 -mb-1 md:mb-0 font-semibold md:font-bold text-[11px] md:text-sm text-slate-600 md:text-slate-900">Month</span>
+        <select id="sagent-month" value={month} onChange={(e) => setMonth(e.target.value)} onKeyDown={enterTo('sagent-year')} className="px-2 py-2 md:py-1 rounded-lg md:rounded bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400">
           {Object.keys(MONTH_INDEX).map(m => <option key={m} value={m}>{m}</option>)}
         </select>
-        <select id="sagent-year" value={year} onChange={(e) => setYear(parseInt(e.target.value, 10))} onKeyDown={enterTo('sagent-agent')} className="px-2 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400">
+        <select id="sagent-year" value={year} onChange={(e) => setYear(parseInt(e.target.value, 10))} onKeyDown={enterTo('sagent-agent')} className="px-2 py-2 md:py-1 rounded-lg md:rounded bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400">
           {Array.from({ length: 8 }, (_, i) => now.getFullYear() - i).map(y => <option key={y} value={y}>{y}</option>)}
         </select>
 
@@ -303,7 +307,7 @@ export const SettlementAgentPage: React.FC<SettlementAgentPageProps> = ({ onNavi
           value={agentId}
           onChange={(e) => setAgentId(e.target.value ? parseInt(e.target.value, 10) : '')}
           onKeyDown={enterTo('sagent-search-btn')}
-          className="px-2 py-1 bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-amber-400"
+          className="col-span-2 px-2 py-2 md:py-1 rounded-lg md:rounded bg-[#fef08a] border border-amber-300 rounded text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-amber-400"
         >
           <option value="">--CHOOSE AGENT--</option>
           {agents.map(a => <option key={a.id} value={a.id}>{a.agentName}</option>)}
@@ -314,15 +318,15 @@ export const SettlementAgentPage: React.FC<SettlementAgentPageProps> = ({ onNavi
           type="button"
           onClick={handleSearch}
           disabled={loading}
-          className="px-10 py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs rounded shadow-xs focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center gap-1.5"
+          className="col-span-2 md:col-auto px-10 py-2.5 md:py-1.5 bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-80 inline-flex items-center justify-center gap-1.5"
         >
           Search
           {loading && <span className="inline-block h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />}
         </button>
 
-        <div className="flex items-center gap-1.5">
-          <span className="text-slate-600 font-medium">Settle Party</span>
-          <div className="w-60">
+        <div className="col-span-2 flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-1.5">
+          <span className="text-slate-600 font-semibold md:font-medium text-[11px] md:text-xs">Settle Party</span>
+          <div className="w-full md:w-60 [&_input]:py-2 md:[&_input]:py-1 [&_input]:rounded-lg md:[&_input]:rounded">
             <PartyPicker
               parties={ledgers}
               value={settleFilter}
@@ -338,8 +342,57 @@ export const SettlementAgentPage: React.FC<SettlementAgentPageProps> = ({ onNavi
 
       </div>
 
-      <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col">
-        <div className="overflow-auto flex-1 max-h-[calc(100vh-250px)]">
+      <div className="bg-white rounded-xl md:rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1 flex flex-col">
+        {/* Phone: totals bar (tick all), then a card per party — tick, party (tap = into the Save
+            form), Credit / Debit / Balance, Updated */}
+        <div className="md:hidden bg-[#f4f6fa] p-2 flex flex-col gap-2">
+          {loading ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Loading...</div>
+          ) : filteredRows.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 font-medium">Choose an agent and search to view records.</div>
+          ) : (<>
+            <div className="rounded-xl bg-[#152847] text-white px-3 py-2.5 flex flex-col gap-2">
+              <label className="flex items-center gap-2 text-[11.5px] font-semibold">
+                <input type="checkbox" checked={allChecked} onChange={toggleAll} disabled={filteredRows.length === 0} className="w-4 h-4" />
+                Tick all <span className="text-white/70 font-normal">({checked.size} ticked)</span>
+              </label>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div><div className="text-[9.5px] text-white/70">Credit</div><div className="font-mono font-bold text-[12px] text-emerald-300">{fmt(totalCredit)}</div></div>
+                <div><div className="text-[9.5px] text-white/70">Debit</div><div className="font-mono font-bold text-[12px] text-rose-300">{fmt(totalDebit)}</div></div>
+                <div><div className="text-[9.5px] text-white/70">Balance</div><div className="font-mono font-extrabold text-[12px]">{crDr(totalDebit - totalCredit)}</div></div>
+              </div>
+            </div>
+            {filteredRows.map((r, idx) => (
+              <div key={r.ledgerId} className={`rounded-xl border shadow-sm p-3 ${checked.has(r.ledgerId) ? 'bg-[#f5f8ff] border-[#93c5fd]' : 'bg-white border-slate-200'}`}>
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" checked={checked.has(r.ledgerId)} onChange={() => toggleCheck(r.ledgerId)} className="w-4 h-4 shrink-0" />
+                  <span className="h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center">{idx + 1}</span>
+                  <button type="button" onClick={() => applyPartyToSaveForm(r)} title="Put this party in the Save form"
+                    className="flex-1 min-w-0 text-left font-extrabold text-[13.5px] text-slate-900 uppercase leading-tight active:text-blue-700">{r.partyName}</button>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Credit</div>
+                    <div className="font-mono font-bold text-[12px] text-[#15803d]">{r.credit ? fmt(r.credit) : '-'}</div>
+                  </div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Debit</div>
+                    <div className="font-mono font-bold text-[12px] text-[#b91c1c]">{r.debit ? fmt(r.debit) : '-'}</div>
+                  </div>
+                  <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa] min-w-0">
+                    <div className="text-[9.5px] text-slate-500">Balance</div>
+                    <div className="font-mono font-bold text-[12px] text-slate-900">{crDr(r.balance)}</div>
+                  </div>
+                </div>
+                <div className="mt-2 text-[10.5px] font-mono text-slate-500">
+                  Updated: <span className="font-bold uppercase text-slate-700">{r.updatedBy}</span> · {formatTimestamp(r.updatedAt)}
+                </div>
+              </div>
+            ))}
+          </>)}
+        </div>
+
+        <div className="hidden md:block overflow-auto flex-1 max-h-[calc(100vh-250px)]">
           <table className="w-auto min-w-[840px] text-left text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#152847] text-white font-bold text-[11px] whitespace-nowrap">
@@ -401,24 +454,24 @@ export const SettlementAgentPage: React.FC<SettlementAgentPageProps> = ({ onNavi
           </table>
         </div>
 
-        <div className="border-t border-slate-300 bg-white flex flex-wrap items-stretch">
+        <div className="border-t border-slate-300 bg-white flex flex-col md:flex-row md:flex-wrap items-stretch">
         {/* Live: a Go-Settle box on the left — its date, then Go-Settle (the first ticked party into the form) */}
-        <div className="p-2.5 flex flex-col gap-1.5 border-r border-slate-200">
+        <div className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-col gap-2 md:gap-1.5 border-b md:border-b-0 md:border-r border-slate-200 [&>div]:justify-center md:[&>div]:justify-start [&>div]:py-1.5 md:[&>div]:py-1 [&>div]:rounded-lg md:[&>div]:rounded">
           <DateDMYInput value={settleDate} onChange={setSettleDate} idPrefix="sagent-settleDate" />
           <button
             type="button"
             onClick={handleGoSettle}
-            className="px-6 py-1.5 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-xs rounded shadow-xs"
+            className="px-6 py-2 md:py-1.5 bg-[#1662c6] hover:bg-[#1354ab] text-white font-bold text-xs rounded-lg md:rounded shadow-xs"
           >
             Go-Settle
           </button>
         </div>
-        <form onSubmit={handleSaveSettlement} className="p-2.5 flex flex-wrap items-end gap-3 flex-1">
-          <div>
+        <form onSubmit={handleSaveSettlement} className="p-3 md:p-2.5 grid grid-cols-2 md:flex md:flex-wrap items-end gap-2.5 md:gap-3 flex-1 max-md:[&_input]:py-2 max-md:[&_select]:py-2 max-md:[&_input]:rounded-lg max-md:[&_select]:rounded-lg">
+          <div className="[&>div]:justify-center md:[&>div]:justify-start max-md:[&>div]:py-1.5 max-md:[&>div]:rounded-lg">
             <label className="block text-slate-600 font-semibold mb-1 text-[10px]">Date</label>
             <DateDMYInput value={saveDate} onChange={setSaveDate} idPrefix="sagent-saveDate" onEnterFromYear={() => savePartyRef.current?.focus()} />
           </div>
-          <div className="w-60">
+          <div className="col-span-2 md:col-auto w-full md:w-60">
             <label className="block text-slate-600 font-semibold mb-1 text-[10px]">
               Party &amp; <span className="text-rose-600">Balance: {crDr(saveBalance)}</span>
             </label>
@@ -434,14 +487,14 @@ export const SettlementAgentPage: React.FC<SettlementAgentPageProps> = ({ onNavi
           </div>
           <div>
             <label className="block text-slate-600 font-semibold mb-1">Type</label>
-            <select value={saveType} onChange={(e) => setSaveType(e.target.value as 'Credit' | 'Debit')} className="px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-bold">
+            <select value={saveType} onChange={(e) => setSaveType(e.target.value as 'Credit' | 'Debit')} className="w-full md:w-auto px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-bold">
               <option value="Credit">Credit</option>
               <option value="Debit">Debit</option>
             </select>
           </div>
           <div>
             <label className="block text-slate-600 font-semibold mb-1">Amount</label>
-            <input id="sagent-amount" type="number" min="0" step="any" value={saveAmount} onChange={(e) => setSaveAmount(e.target.value)} className="w-28 px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono font-bold focus:outline-none focus:bg-[#fde68a]" />
+            <input id="sagent-amount" type="number" min="0" step="any" value={saveAmount} onChange={(e) => setSaveAmount(e.target.value)} className="w-full md:w-28 px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono font-bold focus:outline-none focus:bg-[#fde68a]" />
           </div>
           <div className="flex-1 min-w-[140px]">
             <label className="block text-slate-600 font-semibold mb-1">Remark</label>
@@ -450,7 +503,7 @@ export const SettlementAgentPage: React.FC<SettlementAgentPageProps> = ({ onNavi
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold text-xs rounded shadow-xs disabled:opacity-50"
+            className="col-span-2 md:col-auto px-6 py-2.5 md:py-2 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold text-[12.5px] md:text-xs rounded-xl md:rounded shadow-xs disabled:opacity-50"
           >
             {saving ? 'Saving...' : <>Save <span className="text-[10px] font-semibold">(F2)</span></>}
           </button>

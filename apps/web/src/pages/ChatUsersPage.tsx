@@ -372,19 +372,83 @@ export const ChatUsersPage: React.FC = () => {
 
   return (
     <div className="min-h-full bg-[#eaedf2] p-2.5 sm:p-3 flex flex-col text-slate-800 font-sans text-xs">
-      <div className="bg-white border border-slate-300 rounded-md shadow-xs px-3 py-2 mb-2.5 flex flex-wrap items-center gap-2">
-        <span className="font-bold text-sm text-slate-900 mr-2">Chat Users</span>
-        <input value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') load(); }}
-          placeholder="SEARCH PARTY / USERNAME..." className="px-2 py-1 border border-slate-300 rounded text-xs w-56" />
-        <button type="button" onClick={() => load()} className="px-3 py-1 bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold rounded">Search</button>
-        <label className="flex items-center gap-1.5 ml-2 cursor-pointer">
+      <div className="bg-white border border-slate-300 rounded-xl md:rounded-md shadow-sm md:shadow-xs p-3 md:px-3 md:py-2 mb-2.5 grid grid-cols-2 md:flex md:flex-wrap items-center gap-2">
+        <span className="col-span-2 font-extrabold md:font-bold text-[17px] md:text-sm text-[#152847] md:text-slate-900 md:mr-2">Chat Users</span>
+        <label className="col-span-2 flex flex-col md:contents gap-1">
+          <span className="md:hidden text-[11px] font-semibold text-slate-500">Search</span>
+          <input value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') load(); }}
+            placeholder="SEARCH PARTY / USERNAME..." className="px-2.5 md:px-2 py-2 md:py-1 border border-slate-300 rounded-lg md:rounded text-xs w-full md:w-56" />
+        </label>
+        <label className="col-span-2 flex items-center gap-1.5 md:ml-2 cursor-pointer md:order-last">
           <input type="checkbox" checked={onlyActive} onChange={e => setOnlyActive(e.target.checked)} />
           Only users who have used the app
         </label>
+        <button type="button" onClick={() => load()} className="col-span-2 w-full md:w-auto px-3 py-2.5 md:py-1 bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold rounded-xl md:rounded">Search</button>
+        {!loading && (
+          <div className="col-span-2 md:hidden flex flex-wrap gap-1.5">
+            <span className="px-2 py-1 rounded-full bg-[#f1f4fa] text-[#152847] text-[11px] font-bold">Users {rows.length}</span>
+            <span className="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">Online {rows.filter(r => r.isOnline).length}</span>
+            <span className="px-2 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold">Pending {rows.reduce((s, r) => s + (r.pending || 0), 0)}</span>
+            <span className="px-2 py-1 rounded-full bg-red-50 text-red-700 text-[11px] font-bold">Unread {rows.reduce((s, r) => s + (r.unread || 0), 0)}</span>
+          </div>
+        )}
       </div>
 
       <div className="flex gap-2.5 flex-1 min-h-0 flex-col lg:flex-row">
-        <div className="bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1">
+        {/* Phone: a card per user */}
+        <div className="md:hidden space-y-2">
+          {loading ? (
+            <div className="rounded-xl border border-slate-200 bg-white shadow-sm py-10 text-center text-slate-400">Loading...</div>
+          ) : rows.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white shadow-sm py-10 text-center text-slate-400">No chat users found.</div>
+          ) : rows.map((u, i) => (
+            <div key={u.ledgerId} className={`rounded-xl border shadow-sm p-3 ${open?.ledgerId === u.ledgerId ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'}`}>
+              <div className="flex items-start gap-2">
+                <span className="h-5 min-w-6 px-1.5 rounded-md bg-[#152847] text-white text-[10px] font-bold font-mono flex items-center justify-center shrink-0">{i + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-bold text-[13px] text-slate-900 break-words">
+                    {u.partyName}
+                    {u.isLocked && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px] align-middle">LOCKED</span>}
+                  </div>
+                  <div className="font-mono text-[11px] text-slate-500 break-all">{u.userName}</div>
+                  {typing[u.ledgerId] && <div className="text-[10px] italic text-emerald-600">typing…</div>}
+                </div>
+                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${u.chatEnabled ? 'bg-[#00897b] text-white' : 'bg-red-600 text-white'}`}>
+                  Chat {u.chatEnabled ? 'ON' : 'OFF'}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 mt-2">
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                  <div className="text-[9px] font-semibold text-slate-500 uppercase">Status</div>
+                  {u.isOnline
+                    ? <div className="text-[11px] font-bold text-emerald-700">● Online</div>
+                    : <div className="text-[11px] text-slate-500">{u.hasLoggedIn ? '○ Offline' : 'Never logged in'}</div>}
+                </div>
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                  <div className="text-[9px] font-semibold text-slate-500 uppercase">Last Seen</div>
+                  <div className="text-[11px] text-slate-700 break-words">{fmtTime(u.lastSeenAt)}</div>
+                </div>
+                <div className="rounded-lg px-2 py-1.5 bg-[#f1f4fa]">
+                  <div className="text-[9px] font-semibold text-slate-500 uppercase">Pending</div>
+                  <div className={`text-[13px] font-bold ${u.pending ? 'text-amber-700' : 'text-slate-400'}`}>{u.pending}</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200/80">
+                <button type="button" onClick={() => openChat(u)} className="relative py-2 bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-bold rounded-lg">
+                  Chat
+                  {u.unread > 0 && <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-full text-[9px] px-1.5">{u.unread}</span>}
+                </button>
+                <button type="button" onClick={() => act(u, 'toggle')} className="py-2 bg-slate-600 hover:bg-slate-700 text-white font-bold rounded-lg">
+                  {u.chatEnabled ? 'Disable' : 'Enable'}
+                </button>
+                <button type="button" onClick={() => act(u, 'reset')} className="py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg">Reset Pwd</button>
+                <button type="button" onClick={() => act(u, 'logout')} className="py-2 bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold rounded-lg">Logout</button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block bg-white rounded-md shadow-sm border border-slate-300 overflow-hidden flex-1">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
@@ -447,10 +511,10 @@ export const ChatUsersPage: React.FC = () => {
 
         {/* Chat opens as a popup over the page (click outside / Esc / × closes it) */}
         {open && (
-          <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3"
+          <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-1.5 sm:p-3"
             onMouseDown={e => { if (e.target === e.currentTarget) setOpen(null); }}>
           <div role="dialog" aria-modal="true" aria-label={`Chat with ${open.partyName}`}
-            className="bg-white rounded-lg shadow-2xl border border-slate-300 w-full max-w-[560px] h-[85vh] flex flex-col">
+            className="bg-white rounded-lg shadow-2xl border border-slate-300 w-full max-w-[560px] h-[92dvh] sm:h-[85vh] flex flex-col">
             <div className="bg-[#152847] text-white px-3 py-2 rounded-t-md flex items-center">
               <div className="font-bold">{open.partyName} <span className="font-mono font-normal text-[10px] opacity-80">({open.userName})</span></div>
               <span title={live ? 'New messages show right away' : 'Refreshing every 10 seconds'}
