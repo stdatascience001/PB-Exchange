@@ -3,6 +3,7 @@ import { UserSession, ShiftDto } from '@pb/types';
 import { ChevronDown, LogOut, User, Lock, X, Eye, EyeOff, Highlighter, Menu } from 'lucide-react';
 import { DeclareHighlightModal } from './DeclareHighlightModal.js';
 import { apiRequest } from '../api/client.js';
+import { isCallRole, useCalls } from '../calls/callStore.js';
 import {
   isAdminRole, ADMIN_RESTRICTED_PAGES, ADMIN_RESTRICTED_TOP_MENUS,
   isManagerRole, MANAGER_ALLOWED_TOP_MENUS, MANAGER_REPORTS_ITEMS,
@@ -70,6 +71,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [showLastDayBadge]);
 
   // Declare Highlight popup (Super Admin / Developer): which pages highlight the declared result
+  const callRole = isCallRole(user?.roleName);
+  const missedCalls = useCalls((s) => s.missed);
   const canManageHighlight = ['SUPER ADMIN', 'SUPER_ADMIN', 'DEVELOPER'].includes(String(user?.roleName || '').toUpperCase());
   const [showHighlightModal, setShowHighlightModal] = useState(false);
 
@@ -327,6 +330,22 @@ export const Navbar: React.FC<NavbarProps> = ({
         { label: 'Chat Users', page: 'chat-users' },
       ],
     },
+    {
+      // Audio / video calls between Developer / Super Admin / Admin (the same calls as the staff
+      // app's Chat → Call). The red number: missed calls not seen yet.
+      id: 'calls',
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          Call
+          {missedCalls > 0 && (
+            <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none inline-flex items-center justify-center">
+              {missedCalls > 99 ? '99+' : missedCalls}
+            </span>
+          )}
+        </span>
+      ),
+      onClick: () => onNavigate('calls'),
+    },
 
   ];
 
@@ -339,6 +358,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   // screenshot showed (not the standard Reports item order).
   const visibleMenus = navMenus
     .filter((menu) => {
+      // Call: only the roles that can call (the other roles' menus below don't change)
+      if (menu.id === 'calls') return callRole;
       if (isManager) return MANAGER_ALLOWED_TOP_MENUS.includes(menu.id);
       if (isDataEntryOperator) return DATA_ENTRY_OPERATOR_ALLOWED_TOP_MENUS.includes(menu.id);
       if (isTallyOperator) return TALLY_OPERATOR_ALLOWED_TOP_MENUS.includes(menu.id);

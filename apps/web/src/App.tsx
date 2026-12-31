@@ -71,6 +71,10 @@ import { ChatUsersPage } from './pages/ChatUsersPage.js';
 import { WhatsAppGroupsPage } from './pages/WhatsAppGroupsPage.js';
 import { WhatsAppDuplicatesPage } from './pages/WhatsAppDuplicatesPage.js';
 import { WhatsAppNewUsersPage } from './pages/WhatsAppNewUsersPage.js';
+// Call menu: audio / video calls (the same calls as the staff app's Chat → Call)
+import { CallsPage } from './pages/CallsPage.js';
+import { CallOverlay } from './calls/CallOverlay.js';
+import { isCallRole, useCallConnection } from './calls/callStore.js';
 import { StaffAttendancePage } from './pages/StaffAttendancePage.js';
 import { PayrollAttendancePage } from './pages/PayrollAttendancePage.js';
 import { SalaryRegisterPage } from './pages/SalaryRegisterPage.js';
@@ -187,6 +191,7 @@ const PATH_TO_PAGE: Record<string, string> = {
   '/whatsapp_groups': 'whatsapp-groups',
   '/whatsapp_duplicates': 'whatsapp-duplicates',
   '/whatsapp_new_users': 'whatsapp-new-users',
+  '/calls': 'calls',
   '/rpt_staff_attendance': 'staff-attendance',
   // Live panel's own spelling of this page's address
   '/rpt_staff_attandance': 'staff-attendance',
@@ -262,6 +267,7 @@ const PAGE_TO_PATH: Record<string, string> = {
   'whatsapp-groups': '/whatsapp_groups',
   'whatsapp-duplicates': '/whatsapp_duplicates',
   'whatsapp-new-users': '/whatsapp_new_users',
+  'calls': '/calls',
   'staff-attendance': '/rpt_staff_attendance',
   'payroll-attendance-manage': '/payroll_attendance',
   'salary-register': '/payroll_salary_register',
@@ -543,6 +549,12 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('pb-ip-blocked', onBlocked);
   }, [checkAccess]);
 
+  // Call menu (Developer / Super Admin / Admin): the calls connection stays open while signed in,
+  // so a call rings on any page (CallOverlay below)
+  const callRole = isCallRole(user?.roleName);
+  useCallConnection(callRole);
+  const callLayer = callRole ? <CallOverlay /> : null;
+
   if (ipBlockedMessage) {
     return <IpBlockedScreen message={ipBlockedMessage} onRetry={checkAccess} />;
   }
@@ -627,6 +639,7 @@ export const App: React.FC = () => {
     'whatsapp-groups',
     'whatsapp-duplicates',
     'whatsapp-new-users',
+    'calls',
     'staff-attendance',
     'payroll-attendance-manage',
     'salary-register',
@@ -635,6 +648,7 @@ export const App: React.FC = () => {
 
   if (currentPage === 'transaction-add') {
     return (
+      <>
       <AddTransactionPage
         shifts={shifts}
         activeShift={activeShift}
@@ -643,11 +657,14 @@ export const App: React.FC = () => {
         transactionId={routeInfo.param}
         user={user}
       />
+      {callLayer}
+      </>
     );
   }
 
   if (currentPage === 'declare-transaction-edit') {
     return (
+      <>
       <AddTransactionPage
         shifts={shifts}
         activeShift={activeShift}
@@ -658,11 +675,14 @@ export const App: React.FC = () => {
         declareEdit
         user={user}
       />
+      {callLayer}
+      </>
     );
   }
 
   if (currentPage === 'declare-transaction-add') {
     return (
+      <>
       <AddTransactionPage
         shifts={shifts}
         activeShift={activeShift}
@@ -672,11 +692,14 @@ export const App: React.FC = () => {
         declareAddDate={routeInfo.param2}
         user={user}
       />
+      {callLayer}
+      </>
     );
   }
 
   if (currentPage === 'transaction-edit') {
     return (
+      <>
       <AddTransactionPage
         shifts={shifts}
         activeShift={activeShift}
@@ -686,6 +709,8 @@ export const App: React.FC = () => {
         editTransactionId={routeInfo.param2}
         user={user}
       />
+      {callLayer}
+      </>
     );
   }
 
@@ -872,6 +897,7 @@ export const App: React.FC = () => {
           {currentPage === 'whatsapp-groups' && <WhatsAppGroupsPage />}
           {currentPage === 'whatsapp-duplicates' && <WhatsAppDuplicatesPage />}
           {currentPage === 'whatsapp-new-users' && <WhatsAppNewUsersPage />}
+          {currentPage === 'calls' && callRole && <CallsPage />}
           {currentPage === 'staff-attendance' && <StaffAttendancePage />}
           {currentPage === 'payroll-attendance-manage' && <PayrollAttendancePage />}
           {currentPage === 'salary-register' && <SalaryRegisterPage />}
@@ -954,6 +980,7 @@ export const App: React.FC = () => {
           )}
         </main>
       </div>
+      {callLayer}
     </div>
   );
 };
