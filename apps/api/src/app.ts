@@ -25,6 +25,7 @@ import { payrollRoutes } from './modules/payroll/payroll.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { chatAuthRoutes, chatRoutes, chatAdminRoutes, chatMediaRoutes } from './modules/chat/chat.routes.js';
 import { whatsappRoutes } from './modules/whatsapp/whatsapp.routes.js';
+import { callsRoutes } from './modules/calls/calls.routes.js';
 
 export function createApp() {
   const app = express();
@@ -75,6 +76,8 @@ export function createApp() {
   v1.use('/chat-media', chatMediaRoutes);
   // WhatsApp group inbox (Admin Reports → WhatsApp Groups)
   v1.use('/whatsapp', whatsappRoutes);
+  // Staff app → Call: user-to-user audio / video calls (live part: calls-ws.ts)
+  v1.use('/calls', callsRoutes);
 
   app.use(env.API_PREFIX, v1);
 

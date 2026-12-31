@@ -35,7 +35,10 @@
         "ACCESS_NETWORK_STATE",
         "VIBRATE",
         "RECORD_AUDIO",
-        "CAMERA"
+        "CAMERA",
+        "MODIFY_AUDIO_SETTINGS",
+        "WAKE_LOCK",
+        "BLUETOOTH_CONNECT"
       ]
     },
     "plugins": [
@@ -60,6 +63,13 @@
           "android": {
             "usesCleartextTraffic": true
           }
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "PB Exchange uses the camera for video calls.",
+          "microphonePermission": "PB Exchange uses the microphone for audio and video calls."
         }
       ]
     ],

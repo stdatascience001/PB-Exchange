@@ -33,4 +33,11 @@ export const env = {
   // Admin Reports → WhatsApp Groups (modules/whatsapp): links a WhatsApp number by QR code.
   // Off unless set to true.
   WHATSAPP_ENABLED: process.env.WHATSAPP_ENABLED === 'true',
+  // Staff app → Call (user-to-user audio / video, modules/calls). STUN: Google's free server unless
+  // set. TURN (coturn on the VPS, "use-auth-secret"): TURN_URLS e.g.
+  // "turn:example.com:3478,turns:example.com:5349" + TURN_SECRET = coturn's static-auth-secret.
+  // Without TURN most calls still connect; some on mobile data won't.
+  STUN_URLS: (process.env.STUN_URLS ?? 'stun:stun.l.google.com:19302').split(',').map((s) => s.trim()).filter(Boolean),
+  TURN_URLS: (process.env.TURN_URLS || '').split(',').map((s) => s.trim()).filter(Boolean),
+  TURN_SECRET: process.env.TURN_SECRET || '',
 };

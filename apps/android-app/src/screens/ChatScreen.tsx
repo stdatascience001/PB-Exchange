@@ -11,6 +11,8 @@ import { tap } from '../utils/haptics';
 import { AdminChatList } from './AdminChatScreens';
 import { WhatsAppChatList } from './WhatsAppScreens';
 import { SHOW_USER_CHATS } from '../config';
+import { CallsView } from './CallScreens';
+import { useCalls } from '../store/calls';
 
 // Chat tab.
 //   DEVELOPER / SUPER ADMIN / ADMIN: "User Chats" (chat with the chat-app users), "WhatsApp" (the
@@ -22,6 +24,7 @@ export function ChatScreen() {
   const role = useAuth((s) => s.user?.roleName);
   const [tab, setTab] = useState<'chats' | 'whatsapp' | 'notices'>(SHOW_USER_CHATS ? 'chats' : 'whatsapp');
   const unread = useAdminChat((s) => totalUnread(s.users));
+  const missedCalls = useCalls((s) => s.missed);
   if (!isChatAdmin(role)) return <NoticesView />;
   // "User Chats" is hidden while SHOW_USER_CHATS (config.ts) is false
   const tabs = SHOW_USER_CHATS ? (['chats', 'whatsapp', 'notices'] as const) : (['whatsapp', 'notices'] as const);
@@ -36,10 +39,14 @@ export function ChatScreen() {
             {t === 'chats' && unread > 0 && (
               <View style={styles.tabBadge}><Text style={styles.tabBadgeText}>{unread > 99 ? '99+' : unread}</Text></View>
             )}
+            {t === 'notices' && missedCalls > 0 && (
+              <View style={styles.tabBadge}><Text style={styles.tabBadgeText}>{missedCalls > 99 ? '99+' : missedCalls}</Text></View>
+            )}
           </Pressable>
         ))}
       </View>
-      {tab === 'chats' ? <AdminChatList /> : tab === 'whatsapp' ? <WhatsAppChatList /> : <NoticesView />}
+      {/* "Call": user-to-user audio / video calls (CallScreens.tsx); the Notices are its third chip */}
+      {tab === 'chats' ? <AdminChatList /> : tab === 'whatsapp' ? <WhatsAppChatList /> : <CallsView notices={<NoticesView />} />}
     </View>
   );
 }

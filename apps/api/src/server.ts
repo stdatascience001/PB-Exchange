@@ -5,6 +5,7 @@ import { ensureReportIndexes } from './common/report-indexes.js';
 import { initDbTimezone } from '@pb/database';
 import { startLedgerAutoLock } from './modules/ledgers/ledger-auto-lock.js';
 import { attachChatAdminWs } from './modules/chat/chat-admin-ws.js';
+import { attachCallsWs } from './modules/calls/calls-ws.js';
 import { startWhatsApp, stopWhatsApp } from './modules/whatsapp/whatsapp.client.js';
 
 const app = createApp();
@@ -30,6 +31,8 @@ void initDbTimezone().then((dbTimeZone) => {
   });
   // Chat Users page live updates (WebSocket on the same port, /api/v1/chat-admin/ws)
   attachChatAdminWs(server);
+  // Staff app calls: ringing, answer / end, WebRTC offer / answer (/api/v1/calls/ws)
+  attachCallsWs(server);
 });
 
 process.on('SIGTERM', () => {
