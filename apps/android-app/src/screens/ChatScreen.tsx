@@ -9,30 +9,37 @@ import { colors, radius, shadow } from '../theme';
 import { dmyTime } from '../utils/format';
 import { tap } from '../utils/haptics';
 import { AdminChatList } from './AdminChatScreens';
+import { WhatsAppChatList } from './WhatsAppScreens';
+import { SHOW_USER_CHATS } from '../config';
 
 // Chat tab.
-//   DEVELOPER / SUPER ADMIN / ADMIN: "User Chats" (chat with the chat-app users) and "Notices".
+//   DEVELOPER / SUPER ADMIN / ADMIN: "User Chats" (chat with the chat-app users), "WhatsApp" (the
+//   CRM's WhatsApp groups / chats, WhatsAppScreens.tsx) and "Notices".
 //   Every other role: Notices only, as before.
 // Notices = the messages the admin has set for this user's role (GET /messages/mine — the same
 // MESSAGE ticker and flash message the web app shows under its navbar).
 export function ChatScreen() {
   const role = useAuth((s) => s.user?.roleName);
-  const [tab, setTab] = useState<'chats' | 'notices'>('chats');
+  const [tab, setTab] = useState<'chats' | 'whatsapp' | 'notices'>(SHOW_USER_CHATS ? 'chats' : 'whatsapp');
   const unread = useAdminChat((s) => totalUnread(s.users));
   if (!isChatAdmin(role)) return <NoticesView />;
+  // "User Chats" is hidden while SHOW_USER_CHATS (config.ts) is false
+  const tabs = SHOW_USER_CHATS ? (['chats', 'whatsapp', 'notices'] as const) : (['whatsapp', 'notices'] as const);
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <View style={styles.tabs}>
-        {(['chats', 'notices'] as const).map((t) => (
+        {tabs.map((t) => (
           <Pressable key={t} onPress={() => { tap(); setTab(t); }} style={[styles.tab, tab === t && styles.tabOn]}>
-            <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>{t === 'chats' ? 'User Chats' : 'Notices'}</Text>
+            <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>
+              {t === 'chats' ? 'User Chats' : t === 'whatsapp' ? 'WhatsApp' : 'Call'}
+            </Text>
             {t === 'chats' && unread > 0 && (
               <View style={styles.tabBadge}><Text style={styles.tabBadgeText}>{unread > 99 ? '99+' : unread}</Text></View>
             )}
           </Pressable>
         ))}
       </View>
-      {tab === 'chats' ? <AdminChatList /> : <NoticesView />}
+      {tab === 'chats' ? <AdminChatList /> : tab === 'whatsapp' ? <WhatsAppChatList /> : <NoticesView />}
     </View>
   );
 }

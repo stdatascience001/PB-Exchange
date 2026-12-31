@@ -8,6 +8,7 @@ import { canOpenRoute } from '../config/roleAccess';
 import { AddLedgerScreen } from '../screens/AddLedgerScreen';
 import { AdminCashScreen } from '../screens/AdminCashScreen';
 import { AdminChatConversationScreen, AdminChatUserScreen } from '../screens/AdminChatScreens';
+import { WhatsAppConversationScreen } from '../screens/WhatsAppScreens';
 import { AgentGroupsScreen } from '../screens/AgentGroupsScreen';
 import { AgentOutstandingScreen } from '../screens/AgentOutstandingScreen';
 import { AllShiftReportScreen } from '../screens/AllShiftReportScreen';
@@ -130,6 +131,7 @@ export function RootNavigator() {
             <Stack.Screen name="Productivity" component={ProductivityScreen} />
             <Stack.Screen name="AdminChat" component={AdminChatConversationScreen} />
             <Stack.Screen name="AdminChatUser" component={AdminChatUserScreen} />
+            <Stack.Screen name="WhatsAppChat" component={WhatsAppConversationScreen} />
           </>
         )}
       </Stack.Navigator>

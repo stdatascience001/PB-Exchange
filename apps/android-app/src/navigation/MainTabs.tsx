@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '../components/AppHeader';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { hasMasterTab, hasReportTab } from '../config/roleAccess';
+import { SHOW_USER_CHATS } from '../config';
 import { ChatScreen } from '../screens/ChatScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { MasterScreen } from '../screens/MasterScreen';
@@ -25,7 +26,7 @@ export function MainTabs() {
   const role = useAuth((s) => s.user?.roleName);
   // Developer / Super Admin / Admin: chat with the app users — the list + live connection run while
   // signed in, and the Chat tab shows how many user messages are unread
-  const chatAdmin = isChatAdmin(role);
+  const chatAdmin = isChatAdmin(role) && SHOW_USER_CHATS;
   useAdminChatConnection(chatAdmin);
   const chatUnread = useAdminChat((s) => totalUnread(s.users));
   return (

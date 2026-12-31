@@ -42,6 +42,8 @@ export type RootStackParamList = {
   AdminChat: { ledgerId: number; partyName: string; userName: string };
   // header name → the user's details, Delete chat
   AdminChatUser: { ledgerId: number; partyName: string };
+  // Chat tab → WhatsApp: one CRM WhatsApp group / chat
+  WhatsAppChat: { jid: string; subject: string; isGroup: boolean; avatarUrl: string | null };
 };
 
 export type TabParamList = {

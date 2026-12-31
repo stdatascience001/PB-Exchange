@@ -22,3 +22,6 @@ export const API_FULL_URL = raw.replace(/\/+$/, '');
 // Admin chat refresh: every 15 s while the live connection is down, once a minute while it is up
 export const CHAT_POLL_MS = 15000;
 export const CHAT_LIVE_POLL_MS = 60000;
+// Chat tab → "User Chats" (chat with the chat-app users): hidden for now. false = the tab, its live
+// connection and the unread badge on the Chat tab are off; true brings them back as they were.
+export const SHOW_USER_CHATS = false;
